@@ -1,0 +1,15 @@
+{
+  "name": "cine-sleuth",
+  "description": "Movie still geolocation skill for AI agents: filming spot, camera pose, set-vs-location gate, then/now comparison, and bilingual check-in cards. Built on Oldcircle/geo-sleuth (MIT).",
+  "license": "MIT",
+  "skills": "./",
+  "keywords": [
+    "film-locations",
+    "movie-still",
+    "geolocation",
+    "street-view",
+    "agent-skill"
+  ],
+  "homepage": "https://github.com/DonkeyKing01/cine-sleuth",
+  "repository": "https://github.com/DonkeyKing01/cine-sleuth"
+}

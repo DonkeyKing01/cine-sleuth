@@ -1,0 +1,17 @@
+{
+  "name": "cine-sleuth",
+  "description": "Agent skill that finds where a movie still was shot, solves camera pose, checks set vs real location, and builds a check-in card.",
+  "plugins": [
+    {
+      "name": "cine-sleuth",
+      "source": "./",
+      "description": "Find where a movie still was shot, solve camera pose, compare then vs now, and generate a bilingual check-in card. Built on Oldcircle/geo-sleuth.",
+      "category": "research",
+      "homepage": "https://github.com/DonkeyKing01/cine-sleuth"
+    }
+  ],
+  "owner": {
+    "name": "DonkeyKing01",
+    "url": "https://github.com/DonkeyKing01"
+  }
+}

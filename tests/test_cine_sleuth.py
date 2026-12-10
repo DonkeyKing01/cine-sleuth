@@ -1,0 +1,359 @@
+#!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["pillow", "numpy", "opencv-python-headless", "pytest"]
+# ///
+"""Offline unit tests for cine-sleuth scripts (zero network required)."""
+from __future__ import annotations
+
+import json
+import math
+import subprocess
+import sys
+from pathlib import Path
+
+import cv2
+import numpy as np
+from PIL import Image, ImageDraw
+
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+
+import _vendor  # noqa: E402
+import card  # noqa: E402
+import film  # noqa: E402
+import reframe  # noqa: E402
+import setgate  # noqa: E402
+import still  # noqa: E402
+import thennow  # noqa: E402
+
+
+# ---------------------------------------------------------------- _vendor
+
+def test_neg_coords_and_parse_latlon():
+    argv = ["--at", "-33.8688,151.2093", "--heading", "90"]
+    fixed = _vendor.neg_coords(argv)
+    assert fixed[1] == " -33.8688,151.2093"
+    assert _vendor.parse_latlon(fixed[1]) == (-33.8688, 151.2093)
+    assert _vendor.fmt_date("20200221") == "2020-02-21"
+    assert _vendor.fmt_date("201905") == "2019-05"
+    assert _vendor.fmt_date("2009-05") == "2009-05"
+
+
+# ---------------------------------------------------------------- still.py
+
+def test_still_clean_bars_no_sub_and_grid(tmp_path: Path):
+    # 640x480 image with 60px top/bottom black letterbox bars -> 640x360 (16:9)
+    arr = np.zeros((480, 640, 3), dtype=np.uint8)
+    rng = np.random.default_rng(42)
+    arr[60:420, :, :] = rng.integers(40, 200, size=(360, 640, 3), dtype=np.uint8)
+    src = tmp_path / "letterbox.jpg"
+    Image.fromarray(arr).save(src, quality=95)
+
+    out_dir = tmp_path / "out"
+    info = still.clean(src, out_dir, masks=[], sub_band=None, keep_bars=False, no_sub=True)
+    assert info["bars_px"]["top"] == 60
+    assert info["bars_px"]["bottom"] == 60
+    assert info["frame_size"] == [640, 360]
+    assert info["subtitle_band"] is None
+    assert "16:9" in info["format"]["format"]
+    assert (out_dir / "frame_grid.jpg").exists()
+
+
+# ---------------------------------------------------------------- film.py
+
+def test_film_chinese_year_and_sentence_split():
+    # Chinese year followed immediately by 年 previously failed \b word boundary regex.
+    page = {
+        "lang": "zh",
+        "title": "黑暗骑士 (电影)",
+        "url": "https://zh.wikipedia.org/wiki/黑暗骑士",
+        "extract": "《黑暗骑士》是一部2008年上映的超级英雄电影。本片主要在芝加哥实地拍摄！部分内景在摄影棚搭建。",
+    }
+    sc, why = film.score_page(page, ["黑暗骑士"], year=2008)
+    assert any("year 2008 matches" in w for w in why), f"Chinese year missed: {why}"
+    assert any("title matches exactly" in w for w in why), f"Parenthetical suffix broke exact match: {why}"
+    assert sc >= 7.0
+
+    sents = film.split_sentences(page["extract"])
+    assert len(sents) == 3, f"Chinese sentences were not split: {sents}"
+    fs = film.filming_sentences(page)
+    assert len(fs["sentences"]) == 2
+
+
+def test_film_expand_titles():
+    en = film.expand_titles(["Psycho"], "en", 1960)
+    assert "Psycho (film)" in en and "Psycho (1960 film)" in en
+    zh = film.expand_titles(["惊魂记"], "zh", 1960)
+    assert "惊魂记 (电影)" in zh and "惊魂记 (1960年电影)" in zh
+
+
+# ---------------------------------------------------------------- reframe.py
+
+def _synthetic_equirect(w: int = 2048, h: int = 1024) -> np.ndarray:
+    """Rich procedural equirectangular scene with non-repetitive textured blocks for SIFT self-tests."""
+    rng = np.random.default_rng(1234)
+    img = np.full((h, w, 3), 120, dtype=np.uint8)
+    for _ in range(900):
+        x = int(rng.integers(0, w - 40))
+        y = int(rng.integers(int(h * 0.15), int(h * 0.85)))
+        bw = int(rng.integers(12, 70))
+        bh = int(rng.integers(12, 70))
+        col = tuple(int(c) for c in rng.integers(10, 245, size=3))
+        cv2.rectangle(img, (x, y), (min(w - 1, x + bw), min(h - 1, y + bh)), col, -1)
+        cv2.rectangle(img, (x, y), (min(w - 1, x + bw), min(h - 1, y + bh)), (255 - col[0], 255 - col[1], 255 - col[2]), 2)
+    return img
+
+
+def test_reframe_project_and_recover_pose_from_H(tmp_path: Path):
+    eq = _synthetic_equirect()
+    # Ground-truth camera looking at heading=137°, pitch=+11°, hfov=48°
+    truth_h, truth_p, truth_f = 137.0, 11.0, 48.0
+    still_bgr = reframe.project(eq, truth_h, truth_p, truth_f, 800, 450)
+    still_path = tmp_path / "synth_still.jpg"
+    cv2.imwrite(str(still_path), still_bgr, [cv2.IMWRITE_JPEG_QUALITY, 95])
+    st = reframe.Still(still_path, [], max_side=800)
+
+    # Render a wide 90° tangent view offset by 18° in heading and 6° in pitch!
+    tang = reframe.project(eq, 120.0, 5.0, 90.0, 960, 720)
+    inl, mt, sp, zm, rl, H = st.score_with_H(tang)
+    assert inl >= 40, f"expected strong RootSIFT match on synthetic tangent view, got {inl}"
+    assert H is not None
+    est = reframe.recover_pose_from_H(H, st.size, 120.0, 5.0, 90.0, 960, 720)
+    assert est is not None
+    eh, ep, ef = est
+    assert abs(((eh - truth_h + 180) % 360) - 180) < 1.5, f"heading error too large: {eh} vs {truth_h}"
+    assert abs(ep - truth_p) < 1.5, f"pitch error too large: {ep} vs {truth_p}"
+    assert abs(ef - truth_f) < 2.0, f"hfov error too large: {ef} vs {truth_f}"
+
+
+def test_reframe_rejects_reflected_homography(tmp_path: Path):
+    eq = _synthetic_equirect()
+    v = reframe.project(eq, 80.0, 0.0, 60.0, 640, 480)
+    p = tmp_path / "orig.jpg"
+    cv2.imwrite(str(p), v)
+    st = reframe.Still(p, [], max_side=640)
+    flipped = cv2.flip(v, 1)
+    inl, _, _, _, _, H = st.score_with_H(flipped)
+    assert inl == 0 and H is None, "chirality check must reject horizontal mirror reflection"
+
+
+def test_reframe_dedupe_rows():
+    pano = {"id": "P1", "lat": 0.0, "lon": 0.0}
+    rows = [
+        {"pano": pano, "heading": 80.0, "pitch": 2.0, "hfov": 40.0, "effective": 30},
+        {"pano": pano, "heading": 81.5, "pitch": 1.0, "hfov": 41.0, "effective": 28},
+        {"pano": pano, "heading": 120.0, "pitch": 2.0, "hfov": 40.0, "effective": 20},
+    ]
+    deduped = reframe.dedupe_rows(rows)
+    assert len(deduped) == 2
+
+
+# ---------------------------------------------------------------- setgate.py
+
+def test_setgate_uncovered_uses_nearest_pano_dist():
+    align_far = {
+        "best": {"inliers": 7, "dist_from_center_m": 12.0, "spread": 0.3},
+        "search": {"panoramas": 5, "nearest_pano_dist_m": 42.0},
+        "margin": {"best_over_median": 1.2, "coarse_median_inliers": 6},
+        "position_spread_m": 15.0,
+    }
+    ge = setgate.geometry_evidence(align_far)
+    assert ge["state"] == "uncovered"
+
+    align_near_miss = {
+        "best": {"inliers": 7, "dist_from_center_m": 8.0, "spread": 0.3},
+        "search": {"panoramas": 5, "nearest_pano_dist_m": 6.0},
+        "margin": {"best_over_median": 1.2, "coarse_median_inliers": 6},
+        "position_spread_m": 15.0,
+    }
+    assert setgate.geometry_evidence(align_near_miss)["state"] == "unmatched"
+    assert setgate.geometry_evidence(align_near_miss, contradicts=True)["state"] == "disagrees"
+    assert setgate.visitable_of("location", "unknown") == (False, "unknown")
+    assert setgate.visitable_of("location", "public") == (True, "yes")
+    assert setgate.visitable_of("studio-set", "public") == (False, "no")
+
+
+# ---------------------------------------------------------------- thennow.py
+
+def test_thennow_photo_mode_aligned(tmp_path: Path):
+    eq = _synthetic_equirect()
+    still_bgr = reframe.project(eq, 50.0, 2.0, 55.0, 800, 450)
+    now_bgr = reframe.project(eq, 54.0, 4.0, 62.0, 800, 450)
+    # Paint a "new building" rectangle on now_bgr so change_map sees real difference
+    cv2.rectangle(now_bgr, (560, 120), (740, 360), (20, 20, 220), -1)
+    p_still = tmp_path / "still.jpg"
+    p_now = tmp_path / "now.jpg"
+    cv2.imwrite(str(p_still), still_bgr, [cv2.IMWRITE_JPEG_QUALITY, 95])
+    cv2.imwrite(str(p_now), now_bgr, [cv2.IMWRITE_JPEG_QUALITY, 95])
+    out_json = tmp_path / "thennow.json"
+    r = subprocess.run(
+        [sys.executable, str(SCRIPTS / "thennow.py"), str(p_still),
+         "--now-photo", str(p_now), "--now-date", "2026-05", "--now-source", "test photo",
+         "--film-year", "1990", "--width", "640", "--out", str(out_json)],
+        capture_output=True, text=True, check=True,
+    )
+    data = json.loads(out_json.read_text(encoding="utf-8"))
+    assert data["mode"] == "reference-photo"
+    assert data["metrics"]["aligned"] is True
+    assert data["metrics"]["still_vs_now_inliers"] >= 20
+    assert data["metrics"]["years_film_to_now"] == 36
+    assert (tmp_path / "thennow.jpg").exists()
+    assert (tmp_path / "change_map.jpg").exists()
+
+
+# ---------------------------------------------------------------- card.py
+
+def test_card_wrap_no_midword_split_or_orphan_punct():
+    im = Image.new("RGB", (600, 200), "white")
+    d = ImageDraw.Draw(im)
+    f = _vendor.font(24)
+    lines = card.wrap(d, "这一段是步行区，Google Street View 在台阶上没有全景（太阳在画面左后方）。", f, 360)
+    for ln in lines:
+        assert not ln[0] in card.NO_START, f"orphan leading punctuation in {lines}"
+    joined = " ".join(lines)
+    assert "Google" in joined and "Street" in joined
+    # Ensure 'Google' was never broken across two lines as 'Go' + 'ogle'
+    assert any("Google" in ln for ln in lines), f"English word broken across lines: {lines}"
+
+
+def test_card_confidence_angle_requires_position_high():
+    # Position is medium (spread 30m > 15m), so angle must NOT be high even if inliers >= 30 and roll == 0.
+    pose = {
+        "best": {"inliers": 35, "zoom": 1.0, "roll": 1.0},
+        "margin": {"best_over_median": 12.0},
+        "position_spread_m": 30.0,
+    }
+    conf = card.confidence(pose, None, {"verdict": "location", "visitable": False, "visitable_status": "unknown"})
+    assert conf["位置"] == "中"
+    assert conf["机位角度"] == "中"
+    assert conf["可打卡"] == "未核实"
+
+
+def test_card_dynamic_height_no_clipping(tmp_path: Path):
+    # Long notes (> 80 lines) must expand canvas beyond 2400px without truncating.
+    notes = tmp_path / "notes.md"
+    notes.write_text("\n\n".join(f"第 {i} 条实地打卡提示：保持安全距离，对照建筑立面与窗格节奏。" for i in range(1, 60)),
+                     encoding="utf-8")
+    out_jpg = tmp_path / "card.jpg"
+    subprocess.run(
+        [sys.executable, str(SCRIPTS / "card.py"), "--title", "长文本测试", "--notes", str(notes), "--out", str(out_jpg)],
+        capture_output=True, text=True, check=True,
+    )
+    im = Image.open(out_jpg)
+    assert im.size[1] > 2400, f"expected dynamic height > 2400, got {im.size}"
+
+
+def test_reframe_trim_gsv_padding():
+    # Legacy 2008 GSV pano: 3328x1664 valid pixels padded inside 4096x2048 black canvas
+    padded = np.zeros((2048, 4096, 3), dtype=np.uint8)
+    padded[:1664, :3328, :] = 120
+    trimmed = reframe._trim_gsv_padding(padded)
+    assert trimmed is not None and trimmed.shape == (1664, 3328, 3)
+
+    # All-black zoom=4 canvas returns None so fetch_equirect steps down to zoom=3
+    black = np.zeros((1024, 2048, 3), dtype=np.uint8)
+    assert reframe._trim_gsv_padding(black) is None
+
+
+def test_thennow_dedupe_captures():
+    caps = [
+        {"id": "A", "date": "2020-02-21"},
+        {"id": "A", "date": "2020-02-21"},
+        {"id": "B", "date": "2015-12-29"},
+    ]
+    out = thennow._dedupe_captures(caps)
+    assert [c["id"] for c in out] == ["A", "B"]
+
+
+def test_still_strips_white_screenshot_margins(tmp_path: Path):
+    arr = np.full((420, 640, 3), 255, dtype=np.uint8)
+    rng = np.random.default_rng(7)
+    arr[30:390, :, :] = rng.integers(30, 180, size=(360, 640, 3), dtype=np.uint8)
+    src = tmp_path / "white_margin.jpg"
+    Image.fromarray(arr).save(src, quality=95)
+    info = still.clean(src, tmp_path / "out", masks=[], sub_band=None, keep_bars=False, no_sub=True)
+    assert info["bars_px"]["top"] >= 28 and info["bars_px"]["bottom"] >= 28
+    assert info["frame_size"][1] <= 364
+
+
+def test_dino_semantic_gate_thresholds():
+    # Must reject weak similarity or low margin over median
+    assert reframe._dino_semantic_locked(
+        {"glob_sim": 0.78, "inliers": 32, "mean_inlier_sim": 0.72, "spread": 0.45, "zoom": 1.02}, med_sim=0.35
+    ) is True
+    assert reframe._dino_semantic_locked(
+        {"glob_sim": 0.50, "inliers": 32, "mean_inlier_sim": 0.72, "spread": 0.45, "zoom": 1.02}, med_sim=0.35
+    ) is False
+    assert reframe._dino_semantic_locked(
+        {"glob_sim": 0.72, "inliers": 32, "mean_inlier_sim": 0.72, "spread": 0.45, "zoom": 1.02}, med_sim=0.65
+    ) is False
+
+
+def test_film_adaptation_lead_not_penalized():
+    page = {
+        "lang": "en",
+        "title": "Forrest Gump",
+        "url": "https://en.wikipedia.org/wiki/Forrest_Gump",
+        "extract": "Forrest Gump is a 1994 American comedy-drama film directed by Robert Zemeckis. An adaptation of the 1986 novel by Winston Groom.",
+    }
+    sc, why = film.score_page(page, ["Forrest Gump"], year=1994)
+    assert sc >= 7.0 and "summary reads like something else" not in why
+
+
+def test_card_bilingual_same_qid_high_confidence():
+    f = {
+        "best": {"title": "Forrest Gump", "qid": "Q134773", "score": 7.0},
+        "candidates": [
+            {"lang": "en", "title": "Forrest Gump", "qid": "Q134773", "score": 7.0},
+            {"lang": "zh", "title": "阿甘正传", "qid": "Q134773", "score": 7.0},
+        ],
+    }
+    assert card.confidence(None, f, None)["影片识别"] == "高"
+
+
+def test_reframe_focus_preserves_full_frame_optical_center(tmp_path: Path):
+    eq = _synthetic_equirect()
+    truth_h, truth_p, truth_f = 215.0, 4.0, 52.0
+    still_bgr = reframe.project(eq, truth_h, truth_p, truth_f, 800, 450)
+    # Paint the top 45% solid grey (simulating CGI sky) and focus strictly on lower 55%!
+    still_bgr[:200, :, :] = 128
+    p = tmp_path / "vfx_sky.jpg"
+    cv2.imwrite(str(p), still_bgr, [cv2.IMWRITE_JPEG_QUALITY, 95])
+    st = reframe.Still(p, [], max_side=800, focus=[(0.0, 0.45, 1.0, 1.0)])
+    tang = reframe.project(eq, 210.0, 0.0, 90.0, 960, 720)
+    inl, _, _, _, _, H = st.score_with_H(tang)
+    assert inl >= 25 and H is not None
+    est = reframe.recover_pose_from_H(H, st.size, 210.0, 0.0, 90.0, 960, 720)
+    assert est is not None
+    eh, ep, ef = est
+    assert abs(((eh - truth_h + 180) % 360) - 180) < 2.0, f"focus shifted heading: {eh} vs {truth_h}"
+    assert abs(ep - truth_p) < 2.0, f"focus shifted pitch: {ep} vs {truth_p}"
+    assert abs(ef - truth_f) < 3.0, f"focus shifted hfov: {ef} vs {truth_f}"
+
+
+def test_pose_py_resection_bridge_and_english_card(tmp_path: Path):
+    # Vendored geo-sleuth pose.py solve output JSON
+    pose_json = {
+        "camera_ll": [48.8584, 2.2945], "height": 42.0, "heading": 135.0, "pitch": -4.0, "roll": 1.2,
+        "hfov": 50.0, "rms_px": 4.2, "points": 7, "unknowns": 6, "dof": 8, "radius_m": 12.5,
+    }
+    np_pose = _vendor.normalize_pose(pose_json)
+    assert np_pose is not None and np_pose["source_kind"] == "resection" and np_pose["verified"] is True
+    assert setgate.geometry_evidence(pose_json)["state"] == "agrees"
+    conf_en = card.confidence(pose_json, None, {"verdict": "location", "visitable_status": "yes"}, lang="en")
+    assert conf_en["Position"] == "High" and conf_en["Camera Angle"] == "High" and conf_en["Visitable"] == "Yes"
+
+    # Render an English check-in card from pose.py JSON without network (no satellite via bogus proxy? just pass unverified/resection)
+    p_file = tmp_path / "pose_solved.json"
+    p_file.write_text(json.dumps(pose_json), encoding="utf-8")
+    lt_file = tmp_path / "light.json"
+    subprocess.run([sys.executable, str(SCRIPTS / "lightmatch.py"), "--pose", str(p_file), "--tz", "Europe/Paris",
+                    "--out", str(lt_file)], check=True, capture_output=True)
+    lt = json.loads(lt_file.read_text(encoding="utf-8"))
+    assert abs(lt["at"][0] - 48.8584) < 1e-4 and lt["heading"] == 135.0
+
+
+if __name__ == "__main__":
+    import pytest
+    raise SystemExit(pytest.main([__file__, "-v"]))
