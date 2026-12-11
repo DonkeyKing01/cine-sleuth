@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🎬 cine-sleuth
+# 🎬 kino-sleuth
 
 **一个面向影迷的 Agent Skill：从一张电影剧照出发，定位拍摄地点与机位角度、生成今昔对比与 Bento 打卡卡——基于 [geo-sleuth](https://github.com/Oldcircle/geo-sleuth) 构建。**
 
@@ -38,11 +38,11 @@
 
 ## 快速开始
 
-把 `cine-sleuth` 文件夹放入你的 Agent 技能目录（见[安装](#安装)），先跑一次环境自检与离线测试：
+把 `kino-sleuth` 文件夹放入你的 Agent 技能目录（见[安装](#安装)），先跑一次环境自检与离线测试：
 
 ```bash
 uv run scripts/doctor.py --network     # 检查本地工具、浏览器与 Wikipedia/Wikidata/GSV/百度/Esri 连通性
-uv run tests/test_cine_sleuth.py       # 30 项离线单元测试（无需联网）
+uv run tests/test_kino_sleuth.py       # 30 项离线单元测试（无需联网）
 ```
 
 然后把你截图的电影画面交给 Agent，直接说：
@@ -51,7 +51,7 @@ uv run tests/test_cine_sleuth.py       # 30 项离线单元测试（无需联网
 
 Agent 会读取 `SKILL.md` 并串联全部脚本，返回精确坐标（WGS84）、朝向、俯仰、等效焦段、今昔对比拼图、复现光线的最佳时段，以及一张带矢量罗盘仪、日光条和扫码导航二维码的 Bento 打卡卡（`card.png`）。
 
-## 为什么做 cine-sleuth
+## 为什么做 kino-sleuth
 
 - **一张剧照，一张经得起核对的打卡卡。** 给出站位建议、朝向罗盘、35 mm 等效焦段、历史 vs 最新街景对照、黄金时刻与扫码导航。
 - **站在 [`Oldcircle/geo-sleuth`](https://github.com/Oldcircle/geo-sleuth) 的肩膀上。** 原版 `geo-sleuth` 以零修改方式完整保存在 `vendor/geo-sleuth/` 中，直接继承其证据盘、OSM 路网走廊、DEM 山脊天际线、三维控点反解（`pose.py`）、卫星瓦片和地区包能力，在其上叠加专门面向电影剧照的推理与打卡工作流。
@@ -104,7 +104,7 @@ Agent 会读取 `SKILL.md` 并串联全部脚本，返回精确坐标（WGS84）
 
 ### 2. 《无间道》(2002)：香港北角政府合署天台
 
-港片影史最具辨识度的 2.39:1 宽银幕天台对峙（陈永仁与刘健明），背景横跨维多利亚港与九龙群山。街景车无法登上 25 楼天台，`cine-sleuth` 直接衔接内置 `geo-sleuth` 的 `terrain.py` 与 `pose.py` 完成三维求解。
+港片影史最具辨识度的 2.39:1 宽银幕天台对峙（陈永仁与刘健明），背景横跨维多利亚港与九龙群山。街景车无法登上 25 楼天台，`kino-sleuth` 直接衔接内置 `geo-sleuth` 的 `terrain.py` 与 `pose.py` 完成三维求解。
 
 **剧照 → `still.py`（2.39 变形宽银幕）→ `film.py`（维基确认北角政府合署天台）→ `terrain.py` 山脊叠图 + `pose.py` 7 控点三维反解 → `card.py`**
 
@@ -148,13 +148,13 @@ Agent 会读取 `SKILL.md` 并串联全部脚本，返回精确坐标（WGS84）
 ### 手动安装（兼容所有支持 Agent Skill 的工具）
 
 ```bash
-git clone https://github.com/DonkeyKing01/cine-sleuth cine-sleuth
+git clone https://github.com/DonkeyKing01/kino-sleuth kino-sleuth
 mkdir -p ~/.agents/skills ~/.claude/skills
-cp -r cine-sleuth ~/.agents/skills/cine-sleuth
-ln -s ~/.agents/skills/cine-sleuth ~/.claude/skills/cine-sleuth    # Claude Code
+cp -r kino-sleuth ~/.agents/skills/kino-sleuth
+ln -s ~/.agents/skills/kino-sleuth ~/.claude/skills/kino-sleuth    # Claude Code
 ```
 
-请保留完整 `cine-sleuth/` 目录（包含 `vendor/geo-sleuth/`、`scripts/`、`references/` 和 `tests/`）。
+请保留完整 `kino-sleuth/` 目录（包含 `vendor/geo-sleuth/`、`scripts/`、`references/` 和 `tests/`）。
 
 | Agent | 用户级技能目录 | 项目级技能目录 |
 |---|---|---|
@@ -169,7 +169,7 @@ ln -s ~/.agents/skills/cine-sleuth ~/.claude/skills/cine-sleuth    # Claude Code
 
 ## 它怎么工作
 
-`cine-sleuth` 在 `geo-sleuth` 的三层分工之上增加了电影剧照专属层：脚本负责清洗、取证、重投影与排序，模型负责读图、核对前几名拼图并作出最终判断。
+`kino-sleuth` 在 `geo-sleuth` 的三层分工之上增加了电影剧照专属层：脚本负责清洗、取证、重投影与排序，模型负责读图、核对前几名拼图并作出最终判断。
 
 ```mermaid
 flowchart LR
@@ -225,7 +225,7 @@ flowchart LR
 
 引入按需 DINOv2 语义几何融合、老式 GSV 黑边裁剪、百度地下隧道过滤与 `pose.py` 三维反解桥接后，全部可解场景精准锁定，所有负样本与遮挡场景保持 **0 误报**（详录见 [`VALIDATION.md`](VALIDATION.md)）：
 
-| # | 真实电影剧照 | 核心挑战 | 纯 RootSIFT | 当前 `cine-sleuth` |
+| # | 真实电影剧照 | 核心挑战 | 纯 RootSIFT | 当前 `kino-sleuth` |
 |---|---|---|---|---|
 | 1 | 《黑暗骑士》(2008) 芝加哥 | 18 年跨度、2008 老街景、前景人物 | 222 s，无 2008 今昔图 | **24 s（9.3× 提速）**，SIFT 锁定 + **2008→2026 变化热图（19%）** |
 | 2 | 《无间道》(2002) 香港北角 | 25 楼天台无街景车 | 无街景覆盖 | **`pose.py` + `terrain.py` 7 控点反解（RMS 8.9 px，334° NW）** |
@@ -246,7 +246,7 @@ flowchart LR
 |---|---|---|
 | 百度本地瓦片求解（`qt=pdata`） | 上海北苏州路真值 `100°/0°/60°` 与 `250°/+5°/45°` | 恢复 **`100°/0°/60°`**（1,347 内点，28.7 s）与 **`251°/+4°/45°`**（1,432 内点，30.8 s） |
 | 老式 2008 GSV 黑边裁剪 | 2008-05 芝加哥全景 `240w8twzjMypFFbNHBIYUQ`（`3328×1664` 填于 `4096×2048`） | 正北校准内点 **242 → 1,646**（6.8×），彻底消除 `zoom=4` 黑图 |
-| 离线单元测试 | 隔离目录单命令 `uv run tests/test_cine_sleuth.py` | **30 / 30 通过**（~2 s，含 `cv2.QRCodeDetector` 实测二维码解码与第三层场址卡） |
+| 离线单元测试 | 隔离目录单命令 `uv run tests/test_kino_sleuth.py` | **30 / 30 通过**（~2 s，含 `cv2.QRCodeDetector` 实测二维码解码与第三层场址卡） |
 | 跨半球与港澳台路由 | 悉尼 `-33.8568,151.2153`、香港走 GSV + Google 单码、上海走百度 + 高德/Google 双码 | 全部通过 |
 
 ## 环境要求
@@ -255,12 +255,12 @@ flowchart LR
 - **以图搜图**：优先使用本机 Google Chrome，失败自动回退 Playwright Chromium（`uvx playwright install chromium`；Linux 加 `--with-deps`）。
 - **DINOv2 兜底（`_dino.py`）**：自动选用 CUDA → MPS → CPU（`GEO_DEVICE=cpu|cuda|mps` 可指定）。仅在 RootSIFT 低于 15 内点时按需加载，传 `--matcher sift` 可全程零 PyTorch 运行；权重与 vendored `match.py` 共用 `~/.cache/huggingface`。
 
-在 `cine-sleuth/` 目录内运行自检与测试：
+在 `kino-sleuth/` 目录内运行自检与测试：
 
 ```bash
 uv run scripts/doctor.py
 uv run scripts/doctor.py --network
-uv run tests/test_cine_sleuth.py
+uv run tests/test_kino_sleuth.py
 ```
 
 ### 常见排错
@@ -268,7 +268,7 @@ uv run tests/test_cine_sleuth.py
 | 现象 | 处理方式 |
 |---|---|
 | 提示找不到 `uv` 或 `curl` | 安装缺失工具，重开终端后再跑 `scripts/doctor.py`。 |
-| Wikipedia / Wikidata 限流 | 响应默认缓存 7 天在 `.cine-cache/wikipedia/`；可加 `--langs en` 减少请求数或稍后重试。 |
+| Wikipedia / Wikidata 限流 | 响应默认缓存 7 天在 `.kino-cache/wikipedia/`；可加 `--langs en` 减少请求数或稍后重试。 |
 | 中国大陆与港澳台引擎切换 | `--engine auto` 在中国大陆自动使用百度全景与高德+Google 双二维码，在香港、澳门、台湾及海外使用 Google 街景与 Google 单二维码。 |
 | 立体城市抓到地下隧道全景 | 百度引擎默认过滤含 `隧道` 的路名，仅在隧道镜头下传 `--include-tunnels`。 |
 | 天台/步行阶梯/广场街景解不出 | 查看 `align.json` 的 `nearest_pano_dist_m`；切换内置 `pose.py` / `terrain.py` 做三维反解，或用 `thennow.py --now-photo` 做实拍对比。 |
@@ -277,23 +277,23 @@ uv run tests/test_cine_sleuth.py
 
 ## 路线图
 
-- [ ] 在 Linux、macOS 和 Windows 上配置 `tests/test_cine_sleuth.py` CI 矩阵
+- [ ] 在 Linux、macOS 和 Windows 上配置 `tests/test_kino_sleuth.py` CI 矩阵
 - [ ] 支持从用户本地电影片段自动抽选无遮挡外景候选帧
 - [ ] 扩充跨地区盲测集并给出端到端盲测准确率
 
 ## 参与贡献
 
-欢迎提交 Issue 和 Pull Request，详规见 [`CONTRIBUTING.md`](CONTRIBUTING.md)。请保持 `vendor/geo-sleuth/` 零修改（上游通用能力改进请优先提交给 [Oldcircle/geo-sleuth](https://github.com/Oldcircle/geo-sleuth)），提交前确保 `uv run tests/test_cine_sleuth.py` 全部通过。
+欢迎提交 Issue 和 Pull Request，详规见 [`CONTRIBUTING.md`](CONTRIBUTING.md)。请保持 `vendor/geo-sleuth/` 零修改（上游通用能力改进请优先提交给 [Oldcircle/geo-sleuth](https://github.com/Oldcircle/geo-sleuth)），提交前确保 `uv run tests/test_kino_sleuth.py` 全部通过。
 
 ## 致谢
 
-- **特别致谢 [`Oldcircle/geo-sleuth`](https://github.com/Oldcircle/geo-sleuth)**（MIT 许可证，Copyright © 2026 Oldcircle）—— `cine-sleuth` 的底层基座。原项目完整的地理定位核心（`board.py`、`intake.py`、`gsv.py`、`baidu_pano.py`、`tiles.py`、`sun.py`、`terrain.py`、`pose.py`、`osm.py`、`sat_scan.py`、`match.py` 及地区包）均以未修改副本内置于 `vendor/geo-sleuth/`。详见 [`NOTICE.md`](NOTICE.md)。
+- **特别致谢 [`Oldcircle/geo-sleuth`](https://github.com/Oldcircle/geo-sleuth)**（MIT 许可证，Copyright © 2026 Oldcircle）—— `kino-sleuth` 的底层基座。原项目完整的地理定位核心（`board.py`、`intake.py`、`gsv.py`、`baidu_pano.py`、`tiles.py`、`sun.py`、`terrain.py`、`pose.py`、`osm.py`、`sat_scan.py`、`match.py` 及地区包）均以未修改副本内置于 `vendor/geo-sleuth/`。详见 [`NOTICE.md`](NOTICE.md)。
 - **Wikipedia 与 Wikidata** 贡献者（CC BY-SA 4.0 / CC0）提供的电影制作与取景地开放数据。
 - **OpenStreetMap** 贡献者（ODbL）、**AWS Terrain Tiles** 与 **Esri World Imagery** 提供的地理要素、高程数据与兜底卫星底图。
 - **Meta AI（DINOv2）** 与 **OpenAI（CLIP）** 提供的开源视觉模型。
 
 ## 许可证
 
-MIT 许可证，详见 [`LICENSE`](LICENSE) 与 [`NOTICE.md`](NOTICE.md)（完整保留 `Oldcircle` 与 `cine-sleuth` 两份版权声明）。
+MIT 许可证，详见 [`LICENSE`](LICENSE) 与 [`NOTICE.md`](NOTICE.md)（完整保留 `Oldcircle` 与 `kino-sleuth` 两份版权声明）。
 
 <sub>**负责任地使用：** 实地打卡时请遵守私人领地边界与现场拍摄规定。</sub>

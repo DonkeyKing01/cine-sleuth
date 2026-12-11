@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🎬 cine-sleuth
+# 🎬 kino-sleuth
 
 **An agent skill that finds where a movie still was shot, how the camera stood, and what the spot looks like today — built on [geo-sleuth](https://github.com/Oldcircle/geo-sleuth).**
 
@@ -38,11 +38,11 @@
 
 ## Quick start
 
-Install the `cine-sleuth` folder into your agent's skills directory (see [Installation](#installation)), verify your setup once, and hand your agent a movie still:
+Install the `kino-sleuth` folder into your agent's skills directory (see [Installation](#installation)), verify your setup once, and hand your agent a movie still:
 
 ```bash
 uv run scripts/doctor.py --network     # check tools, browser, Wikipedia, Wikidata, GSV, Baidu & Esri
-uv run tests/test_cine_sleuth.py       # 30 offline unit tests (zero network required)
+uv run tests/test_kino_sleuth.py       # 30 offline unit tests (zero network required)
 ```
 
 Then ask your agent:
@@ -51,13 +51,13 @@ Then ask your agent:
 
 The agent reads `SKILL.md`, runs the scripts, and returns the filming place, camera coordinates and bearing, a then/now comparison, sun and golden-hour windows, and a Bento check-in card (`card.png`) with a scannable map QR code.
 
-## Why cine-sleuth
+## Why kino-sleuth
 
 - **One movie still, one check-in card.** Hand your agent a scene you love; get back where to stand, the compass heading and 35 mm equivalent focal length, historical vs. latest street view, golden-hour lighting, and a scannable map QR code.
 - **Built directly on [Oldcircle/geo-sleuth](https://github.com/Oldcircle/geo-sleuth).** The complete upstream `geo-sleuth` skill is vendored unmodified under `vendor/geo-sleuth/`, supplying its evidence board, OSM corridors, DEM skylines, 3D landmark resection (`pose.py`), satellite tiles, and region packs beneath a dedicated cinema layer.
 - **Set-vs-location discipline.** `setgate.py` weighs Wikipedia/Wikidata production facts, frame cues, and today's geometry before printing any coordinate, cleanly separating real locations, studio sets, VFX, and hybrid scenes.
 - **Works across decades, colour grades, murals, and mainland China.** Both Google Street View (with legacy 2008–2013 tile-padding trimming) and Baidu Panoramas (local `qt=pdata` tile stitching + underground tunnel filtering) re-project locally. Fast RootSIFT + closed-form homography runs first; when age, dusk, snow, or new murals break pixel gradients, a lazy DINOv2 dense-patch RANSAC fallback steps in automatically.
-- **Goes beyond roads.** On rooftops, steps, parks, and overlooks where Street View cars cannot drive, `cine-sleuth` drops seamlessly into vendored `pose.py` 3D resection and `terrain.py` DEM skylines — or compares against modern ground photos via `thennow.py --now-photo`.
+- **Goes beyond roads.** On rooftops, steps, parks, and overlooks where Street View cars cannot drive, `kino-sleuth` drops seamlessly into vendored `pose.py` 3D resection and `terrain.py` DEM skylines — or compares against modern ground photos via `thennow.py --now-photo`.
 - **Every number points at a file.** Zero API keys, zero accounts, zero paid services; native English and Chinese Bento cards (`--lang auto|en|zh`), with dual Amap + Google QR codes in mainland China and Google QR outside China.
 
 ## Cases
@@ -104,7 +104,7 @@ A 16:9 exterior street corner from *The Dark Knight* (2008) with a foreground ac
 
 ### 2. Infernal Affairs (2002): North Point Rooftop, Hong Kong
 
-The iconic 2.39:1 anamorphic rooftop standoff from *Infernal Affairs* (《无间道》, 2002) overlooking Victoria Harbour and Kowloon. Street View cannot drive onto a 25th-floor roof, so `cine-sleuth` hands off directly to vendored `geo-sleuth`'s `terrain.py` and `pose.py`.
+The iconic 2.39:1 anamorphic rooftop standoff from *Infernal Affairs* (《无间道》, 2002) overlooking Victoria Harbour and Kowloon. Street View cannot drive onto a 25th-floor roof, so `kino-sleuth` hands off directly to vendored `geo-sleuth`'s `terrain.py` and `pose.py`.
 
 **still → `still.py` (2.39 scope) → `film.py` (Wikipedia confirms North Point Govt Offices rooftop) → `terrain.py` DEM skyline + `pose.py` 7-point 3D resection → `card.py`**
 
@@ -148,13 +148,13 @@ A 1.85 flat widescreen exterior from Hirokazu Kore-eda's *Our Little Sister* (�
 ### Manual install (works with every Agent Skill host)
 
 ```bash
-git clone https://github.com/DonkeyKing01/cine-sleuth cine-sleuth
+git clone https://github.com/DonkeyKing01/kino-sleuth kino-sleuth
 mkdir -p ~/.agents/skills ~/.claude/skills
-cp -r cine-sleuth ~/.agents/skills/cine-sleuth
-ln -s ~/.agents/skills/cine-sleuth ~/.claude/skills/cine-sleuth    # Claude Code
+cp -r kino-sleuth ~/.agents/skills/kino-sleuth
+ln -s ~/.agents/skills/kino-sleuth ~/.claude/skills/kino-sleuth    # Claude Code
 ```
 
-Keep the complete `cine-sleuth/` folder intact, including `vendor/geo-sleuth/`, `scripts/`, `references/`, and `tests/`.
+Keep the complete `kino-sleuth/` folder intact, including `vendor/geo-sleuth/`, `scripts/`, `references/`, and `tests/`.
 
 | Agent | User-level skills dir | Project-level skills dir |
 |---|---|---|
@@ -169,7 +169,7 @@ Keep the complete `cine-sleuth/` folder intact, including `vendor/geo-sleuth/`, 
 
 ## How it works
 
-`cine-sleuth` adds a film-domain workflow on top of `geo-sleuth`'s three-layer architecture: scripts collect facts, compute geometry and rank candidates; the model inspects the top visual sheets and decides.
+`kino-sleuth` adds a film-domain workflow on top of `geo-sleuth`'s three-layer architecture: scripts collect facts, compute geometry and rank candidates; the model inspects the top visual sheets and decides.
 
 ```mermaid
 flowchart LR
@@ -225,7 +225,7 @@ Unmodified copy of [`Oldcircle/geo-sleuth`](https://github.com/Oldcircle/geo-sle
 
 Before adding the lazy DINOv2 fallback, legacy GSV padding trim, Baidu tunnel filter, and `pose.py` resection bridge, pure RootSIFT solved **1 of 4** street-view-covered real film scenes. After upgrading, every solvable scene locked accurately with **0 false positives** across all negative/obstructed controls (full logs in [`VALIDATION.md`](VALIDATION.md)):
 
-| # | Film still | Challenge | RootSIFT only | Current `cine-sleuth` |
+| # | Film still | Challenge | RootSIFT only | Current `kino-sleuth` |
 |---|---|---|---|---|
 | 1 | *The Dark Knight* (2008), Chicago | 18y gap, legacy 2008 GSV, actor | 222 s, no 2008 then/now | **24 s (9.3×)**, SIFT locked + **2008→2026 change map (19%)** |
 | 2 | *Infernal Affairs* (2002), Hong Kong | 25F rooftop beyond Street View | No Street View | **Solved via `pose.py` + `terrain.py` (7 pts, RMS 8.9 px, 334° NW)** |
@@ -246,7 +246,7 @@ Before adding the lazy DINOv2 fallback, legacy GSV padding trim, Baidu tunnel fi
 |---|---|---|
 | Baidu local tile solver (`qt=pdata`) | Shanghai North Suzhou Creek Rd truth `100°/0°/60°` & `250°/+5°/45°` | Recovered **`100°/0°/60°`** (1,347 inl, 28.7 s) & **`251°/+4°/45°`** (1,432 inl, 30.8 s) |
 | Legacy 2008 GSV padding trim | May 2008 Chicago pano `240w8twzjMypFFbNHBIYUQ` (`3328×1664` in `4096×2048`) | North calibration inliers **242 → 1,646** (6.8×); zero black `zoom=4` renders |
-| Offline test suite | `uv run tests/test_cine_sleuth.py` (clean-room directory) | **30 / 30 passed** (~2 s, zero network, includes real `cv2.QRCodeDetector` QR decode & Tier-3 site cards) |
+| Offline test suite | `uv run tests/test_kino_sleuth.py` (clean-room directory) | **30 / 30 passed** (~2 s, zero network, includes real `cv2.QRCodeDetector` QR decode & Tier-3 site cards) |
 | Cross-hemisphere & HK/CN routing | Sydney `-33.8568,151.2153`, Hong Kong → GSV + Google QR, Shanghai → Baidu + dual Amap/Google QR | All passed cleanly |
 
 ## Requirements and setup
@@ -255,12 +255,12 @@ Before adding the lazy DINOv2 fallback, legacy GSV padding trim, Baidu tunnel fi
 - **Reverse image search**: local Google Chrome, with automatic fallback to Playwright Chromium (`uvx playwright install chromium`; Linux: `uvx playwright install --with-deps chromium`).
 - **DINOv2 fallback (`_dino.py`)**: runs on CUDA → MPS → CPU (`GEO_DEVICE=cpu|cuda|mps` overrides). Loaded lazily only when RootSIFT falls below 15 inliers; pass `--matcher sift` to keep runs purely lightweight. Shares `~/.cache/huggingface` with vendored `match.py`.
 
-Run setup diagnostics and offline tests from inside `cine-sleuth/`:
+Run setup diagnostics and offline tests from inside `kino-sleuth/`:
 
 ```bash
 uv run scripts/doctor.py
 uv run scripts/doctor.py --network
-uv run tests/test_cine_sleuth.py
+uv run tests/test_kino_sleuth.py
 ```
 
 ### Troubleshooting
@@ -268,7 +268,7 @@ uv run tests/test_cine_sleuth.py
 | Symptom | Next step |
 |---|---|
 | `uv` or `curl` not found | Install the missing tool, reopen the terminal, rerun `scripts/doctor.py`. |
-| Wikipedia or Wikidata rate-limits | Replies are cached for 7 days under `.cine-cache/wikipedia/`. Pass `--langs en` or retry after a brief pause. |
+| Wikipedia or Wikidata rate-limits | Replies are cached for 7 days under `.kino-cache/wikipedia/`. Pass `--langs en` or retry after a brief pause. |
 | Mainland China vs. Hong Kong / Macau / Taiwan | `--engine auto` uses Baidu Panoramas (and dual Amap + Google QR) in mainland China, and Google Street View (with Google QR) in Hong Kong, Macau, Taiwan, and overseas. |
 | Underground tunnels returned in Chinese cities | Tunnels (`隧道`) are skipped by default; pass `--include-tunnels` only for tunnel scenes. |
 | Pose fails on rooftops / steps / plazas / parks | Check `nearest_pano_dist_m` in `align.json`; switch to vendored `pose.py` / `terrain.py` for 3D resection or `thennow.py --now-photo` for a visual comparison. |
@@ -277,23 +277,23 @@ uv run tests/test_cine_sleuth.py
 
 ## Roadmap
 
-- [ ] CI matrix running `tests/test_cine_sleuth.py` on Linux, macOS, and Windows
+- [ ] CI matrix running `tests/test_kino_sleuth.py` on Linux, macOS, and Windows
 - [ ] Optional shot-boundary helper to extract candidate exterior frames from user-supplied local video clips
 - [ ] Expanded multi-region blind benchmark suite
 
 ## Contributing
 
-Issues and pull requests are welcome — see [`CONTRIBUTING.md`](CONTRIBUTING.md). Keep `vendor/geo-sleuth/` unmodified (upstream fixes belong at [Oldcircle/geo-sleuth](https://github.com/Oldcircle/geo-sleuth)) and verify every change with `uv run tests/test_cine_sleuth.py`.
+Issues and pull requests are welcome — see [`CONTRIBUTING.md`](CONTRIBUTING.md). Keep `vendor/geo-sleuth/` unmodified (upstream fixes belong at [Oldcircle/geo-sleuth](https://github.com/Oldcircle/geo-sleuth)) and verify every change with `uv run tests/test_kino_sleuth.py`.
 
 ## Acknowledgements
 
-- **[`Oldcircle/geo-sleuth`](https://github.com/Oldcircle/geo-sleuth)** (MIT License, Copyright © 2026 Oldcircle) — the foundational photo-geolocation agent skill that `cine-sleuth` is built upon. Its complete core (`board.py`, `intake.py`, `gsv.py`, `baidu_pano.py`, `tiles.py`, `sun.py`, `terrain.py`, `pose.py`, `osm.py`, `sat_scan.py`, `match.py`, and region packs) is vendored unmodified under `vendor/geo-sleuth/`. See [`NOTICE.md`](NOTICE.md).
+- **[`Oldcircle/geo-sleuth`](https://github.com/Oldcircle/geo-sleuth)** (MIT License, Copyright © 2026 Oldcircle) — the foundational photo-geolocation agent skill that `kino-sleuth` is built upon. Its complete core (`board.py`, `intake.py`, `gsv.py`, `baidu_pano.py`, `tiles.py`, `sun.py`, `terrain.py`, `pose.py`, `osm.py`, `sat_scan.py`, `match.py`, and region packs) is vendored unmodified under `vendor/geo-sleuth/`. See [`NOTICE.md`](NOTICE.md).
 - **Wikipedia & Wikidata** contributors (CC BY-SA 4.0 / CC0) for film production facts and filming-location records.
 - **OpenStreetMap** contributors (ODbL), **AWS Terrain Tiles**, and **Esri World Imagery** for open geographic context, elevation data, and fallback satellite tiles.
 - **Meta AI (DINOv2)** and **OpenAI (CLIP)** for open vision backbones.
 
 ## License
 
-MIT License — see [`LICENSE`](LICENSE) and [`NOTICE.md`](NOTICE.md) (preserving both `Oldcircle` and `cine-sleuth` copyright notices).
+MIT License — see [`LICENSE`](LICENSE) and [`NOTICE.md`](NOTICE.md) (preserving both `Oldcircle` and `kino-sleuth` copyright notices).
 
 <sub>**Responsible use:** Respect private property, residents, and on-site photography rules when visiting any filming location.</sub>

@@ -1,6 +1,6 @@
 # NOTICE
 
-cine-sleuth is a derivative work of **geo-sleuth** (https://github.com/Oldcircle/geo-sleuth), MIT License,
+kino-sleuth is a derivative work of **geo-sleuth** (https://github.com/Oldcircle/geo-sleuth), MIT License,
 Copyright (c) 2026 Oldcircle.
 
 ## What is vendored
@@ -14,7 +14,7 @@ plus the upstream `LICENSE` and a file `UPSTREAM_COMMIT` recording that commit. 
 
 ## What is new
 
-Everything outside `vendor/` is new work by the cine-sleuth contributors and is released under the same MIT terms:
+Everything outside `vendor/` is new work by the kino-sleuth contributors and is released under the same MIT terms:
 
 | Path | Purpose |
 |---|---|
@@ -31,7 +31,7 @@ Everything outside `vendor/` is new work by the cine-sleuth contributors and is 
 | `scripts/card.py` | Dynamic-height check-in card for a fan visiting the spot |
 | `scripts/route.py` | Walking itinerary across several verified stills of one film |
 | `references/*.md` | Method notes and worked examples |
-| `tests/test_cine_sleuth.py` | Offline unit tests covering all core modules |
+| `tests/test_kino_sleuth.py` | Offline unit tests covering all core modules |
 | `tools/random_stills.py` | Validation harness: seeded random stills for end-to-end tests (not part of the fan workflow) |
 | `tools/run_case.sh` | Runs steps 4–8 end to end for a prepared case directory |
 

@@ -131,7 +131,7 @@ Second round (from the stills and the worked case):
 ## Third round — deep audit, bug fixes and solver/then-now overhaul (2026-12-10)
 
 A full code audit and visual review of the generated artifacts surfaced 15 concrete defects and bottlenecks,
-all fixed and verified end to end (14/14 offline unit tests in `tests/test_cine_sleuth.py` plus live runs):
+all fixed and verified end to end (14/14 offline unit tests in `tests/test_kino_sleuth.py` plus live runs):
 
 13. **`thennow.py` crash and unprepared source fixed.** `main()` passed 7 arguments to 9-argument `realign()`
     and never called `capture_view()`; `pick_captures()` also duplicated the current Baidu panorama inside

@@ -18,7 +18,7 @@ Requests are kept low on purpose. The titles plus disambiguated film variants ("
 "Title (电影)") are looked up directly in one batch request per language edition; a search is issued
 only for titles that returned nothing film-like. When the winning article has fewer than three filming
 sentences and a companion language edition exists (via Wikidata sitelinks), its filming sentences are
-merged in. Every reply is cached under .cine-cache/wikipedia for a week, and requests use a
+merged in. Every reply is cached under .kino-cache/wikipedia for a week, and requests use a
 Wikimedia-compliant User-Agent and are spaced out.
 
 Wikipedia text is quoted verbatim and kept with its URL. It is a lead, not proof: a sentence that says

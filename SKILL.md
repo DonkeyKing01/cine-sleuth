@@ -1,9 +1,9 @@
 ---
-name: cine-sleuth
+name: kino-sleuth
 description: Find where a movie still was shot, how the camera stood, and what the spot looks like today, for a fan who wants to visit it (movie still geolocation / filming location / 取景地 / 打卡 / 机位 / 今昔对比). Given a still or screenshot from a film, still.py cleans the frame (letterbox, subtitles, watermarks) and reads its format; the vendored geo-sleuth intake.py reverse-searches it; film.py turns the title into production facts from Wikipedia and Wikidata (with disambiguation and cross-language filming notes); reframe.py solves the camera position, heading, pitch and field of view by locally re-projecting street-view panorama tiles (Google or Baidu) with RootSIFT and closed-form homography recovery; setgate.py decides whether the frame is a real place, a studio set or effects work; thennow.py compares the still against historical and latest street-view captures (or a modern reference photo when street view does not cover the spot); lightmatch.py finds the dates and times that reproduce the still's light; card.py writes the check-in card. Use when the user shares a film still or screenshot and asks where it was shot / 拍摄地 / 取景地 / 机位 / 打卡 / what it looks like now / 和现在对比 / 今昔对比.
 ---
 
-# cine-sleuth
+# kino-sleuth
 
 Goal: from a still a fan screenshots, produce a **check-in card that holds up**: the place the frame was shot, the camera position and angle, and a then/now comparison — or a clear statement that the frame is a set and cannot be visited as a place.
 
@@ -76,7 +76,7 @@ uv run ${CLAUDE_SKILL_DIR}/scripts/film.py id --title "<title>" [--title "<origi
   `is_film_type`, extracts director/colour/aspect ratio/IMDb/Douban/filming & story locations, and
   pulls filming sentences verbatim. When the winning language edition has fewer than three filming
   sentences, it automatically enriches from the companion `enwiki`/`zhwiki` sitelink. Replies are cached
-  for a week under `.cine-cache/wikipedia/`.
+  for a week under `.kino-cache/wikipedia/`.
 
 ### 3. Name the candidate place
 
@@ -214,16 +214,16 @@ neither a verified camera pose nor a confirmed filming site exists.
 
 - Python 3.10+, `uv`, `curl`. Always `uv run ${CLAUDE_SKILL_DIR}/scripts/xxx.py`; each script declares its dependencies.
 - First setup: `uv run ${CLAUDE_SKILL_DIR}/scripts/doctor.py --network` (checks local tools, vendored `geo-sleuth`, browser, Wikipedia, Wikidata, GSV, Baidu, Esri & DINOv2 cache).
-- Offline self-test: `uv run ${CLAUDE_SKILL_DIR}/tests/test_cine_sleuth.py`.
+- Offline self-test: `uv run ${CLAUDE_SKILL_DIR}/tests/test_kino_sleuth.py`.
 - Reverse search uses local Chrome (Playwright Chromium as fallback). OCR prefers Apple Vision on macOS.
-- Caches go to `.cine-cache/` in the working directory; `vendor/geo-sleuth` uses `.geo-cache/`.
+- Caches go to `.kino-cache/` in the working directory; `vendor/geo-sleuth` uses `.geo-cache/`.
 - No API key, no account, no paid service is required by any script in this skill.
 
 ## Files
 
 | Path | What |
 |---|---|
-| `scripts/doctor.py` | local & network diagnostics for cine-sleuth and vendored geo-sleuth |
+| `scripts/doctor.py` | local & network diagnostics for kino-sleuth and vendored geo-sleuth |
 | `scripts/still.py` | frame clean-up and readings |
 | `scripts/film.py` | film identification, cross-language production facts, films-shot-here |
 | `scripts/reframe.py` | camera pose by local panorama tile alignment (Google or Baidu) |
@@ -235,7 +235,7 @@ neither a verified camera pose nor a confirmed filming site exists.
 | `scripts/card.py` | the check-in card |
 | `scripts/route.py` | itinerary over several verified stills |
 | `references/*.md` | method notes, including a worked example |
-| `tests/test_cine_sleuth.py` | offline unit tests covering all core modules |
+| `tests/test_kino_sleuth.py` | offline unit tests covering all core modules |
 | `vendor/geo-sleuth/` | the upstream photo-geolocation skill, unmodified (MIT) |
 | `tools/random_stills.py` | validation harness: seeded random stills |
 | `tools/run_case.sh` | steps 4–8 in one command for a prepared case directory |

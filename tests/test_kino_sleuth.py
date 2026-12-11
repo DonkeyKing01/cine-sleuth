@@ -3,7 +3,7 @@
 # requires-python = ">=3.10"
 # dependencies = ["pillow", "numpy", "opencv-python-headless", "segno", "pytest"]
 # ///
-"""Offline unit tests for cine-sleuth scripts (zero network required)."""
+"""Offline unit tests for kino-sleuth scripts (zero network required)."""
 from __future__ import annotations
 
 import json
@@ -420,15 +420,15 @@ def test_site_pin_with_look_toward_and_normalize(tmp_path: Path):
     assert np_site["radius_m"] == 60.0
     # Load scripts/site.py directly (avoid stdlib site module name collision)
     import importlib.util
-    spec = importlib.util.spec_from_file_location("cine_site", SCRIPTS / "site.py")
-    cine_site = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(cine_site)
-    qs = cine_site._nominatim_queries("大里車站", "宜蘭")
+    spec = importlib.util.spec_from_file_location("kino_site", SCRIPTS / "site.py")
+    kino_site = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(kino_site)
+    qs = kino_site._nominatim_queries("大里車站", "宜蘭")
     assert any("station" in q and "大里" in q for q in qs)
     # Hong Kong & Macau must map to countrycodes=cn + bounded SAR viewbox for OSM Nominatim
-    hk_p = cine_site._nominatim_params("石澳健康院", "hk", None, 5)
+    hk_p = kino_site._nominatim_params("石澳健康院", "hk", None, 5)
     assert hk_p["countrycodes"] == "cn" and hk_p["bounded"] == 1 and "113.82" in hk_p["viewbox"]
-    mo_p = cine_site._nominatim_params("大三巴牌坊", "mo", None, 5)
+    mo_p = kino_site._nominatim_params("大三巴牌坊", "mo", None, 5)
     assert mo_p["countrycodes"] == "cn" and mo_p["bounded"] == 1 and "113.52" in mo_p["viewbox"]
 
 

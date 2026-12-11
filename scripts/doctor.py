@@ -3,7 +3,7 @@
 # requires-python = ">=3.10"
 # dependencies = ["playwright"]
 # ///
-"""Check cine-sleuth setup without uploading stills or downloading ML models.
+"""Check kino-sleuth setup without uploading stills or downloading ML models.
 
   uv run scripts/doctor.py                   local tools, vendored geo-sleuth, browser, writable dir, DINOv2 cache
   uv run scripts/doctor.py --network         also probe Wikipedia, Wikidata, GSV, Baidu, Esri & geo-sleuth endpoints
@@ -141,18 +141,18 @@ def main() -> None:
     try:
         with tempfile.TemporaryFile(dir=Path.cwd()):
             pass
-        results.append(check("Working directory", "PASS", "Writable (.cine-cache and outputs can be created here)."))
+        results.append(check("Working directory", "PASS", "Writable (.kino-cache and outputs can be created here)."))
     except OSError as e:
         results.append(check("Working directory", "FAIL", f"Not writable: {e}", "Run from a writable directory."))
 
-    # Vendored geo-sleuth & cine-sleuth files
+    # Vendored geo-sleuth & kino-sleuth files
     v_ok = (_vendor.VENDOR / "SKILL.md").exists() and (_vendor.VENDOR_SCRIPTS / "intake.py").exists()
     results.append(check("Vendored geo-sleuth", "PASS" if v_ok else "FAIL",
                          f"Intact at vendor/geo-sleuth/ (commit {_vendor.vendor_commit()[:10]})." if v_ok else "Missing files.",
-                         "Keep the full cine-sleuth folder including vendor/geo-sleuth/."))
+                         "Keep the full kino-sleuth folder including vendor/geo-sleuth/."))
     req_scripts = ["still.py", "film.py", "reframe.py", "_dino.py", "site.py", "setgate.py", "thennow.py", "lightmatch.py", "card.py", "route.py"]
     missing = [s for s in req_scripts if not (Path(__file__).resolve().parent / s).exists()]
-    results.append(check("cine-sleuth scripts", "PASS" if not missing else "FAIL",
+    results.append(check("kino-sleuth scripts", "PASS" if not missing else "FAIL",
                          f"All {len(req_scripts)} film-layer scripts present." if not missing else f"Missing: {', '.join(missing)}"))
 
     proxy = resolve_proxy(args.proxy)

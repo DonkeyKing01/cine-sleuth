@@ -3,7 +3,7 @@
 # requires-python = ">=3.10"
 # dependencies = ["pillow", "numpy", "opencv-python-headless", "torch", "transformers", "socksio", "pysocks", "requests"]
 # ///
-"""Optional DINOv2 semantic + dense-patch geometric matcher for cine-sleuth.
+"""Optional DINOv2 semantic + dense-patch geometric matcher for kino-sleuth.
 
 Invoked lazily by reframe.py and thennow.py only when pixel-gradient RootSIFT struggles across
 decades, colour grading, twilight/night lighting, snow/season changes, or heavy foreground actors.

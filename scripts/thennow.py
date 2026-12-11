@@ -299,7 +299,7 @@ def _dino_pair_align(still_path: Path, target_bgr: np.ndarray,
     dino_script = Path(__file__).resolve().parent / "_dino.py"
     if not dino_script.exists():
         return None
-    with tempfile.TemporaryDirectory(prefix="cine_tndino_") as tmp:
+    with tempfile.TemporaryDirectory(prefix="kino_tndino_") as tmp:
         tdir = Path(tmp)
         tp = tdir / "target.jpg"
         out_p = tdir / "pair.json"
@@ -542,7 +542,7 @@ def main() -> None:
         m["then_vs_now_inliers"] = n
         cm_method = "sift" if (n >= 15 and H is not None) else "none"
         if cm_method == "none" and not args.no_dino:
-            with tempfile.TemporaryDirectory(prefix="cine_tpair_") as td:
+            with tempfile.TemporaryDirectory(prefix="kino_tpair_") as td:
                 tp_then = Path(td) / "then.jpg"
                 cv2.imwrite(str(tp_then), results["then"]["view"], [cv2.IMWRITE_JPEG_QUALITY, 92])
                 dp = _dino_pair_align(tp_then, results["now"]["view"], [], args.proxy)

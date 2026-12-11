@@ -30,7 +30,7 @@ from _net import PROXY_HELP, curl_args, fetch_bytes, resolve_proxy  # noqa: E402
 
 UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36")
-WIKI_UA = "cine-sleuth/1.1 (https://github.com/Oldcircle/geo-sleuth; film-location-research)"
+WIKI_UA = "kino-sleuth/1.2 (https://github.com/DonkeyKing01/kino-sleuth; film-location-research)"
 
 
 def neg_coords(argv: list[str]) -> list[str]:
@@ -75,8 +75,8 @@ def fmt_date(d: str | None) -> str:
 
 
 def cache_dir(name: str) -> Path:
-    """Cache root: .cine-cache/<name> in the working directory (CINE_CACHE overrides the root)."""
-    p = Path(os.environ.get("CINE_CACHE", ".cine-cache")) / name
+    """Cache root: .kino-cache/<name> in the working directory (KINO_CACHE overrides the root)."""
+    p = Path(os.environ.get("KINO_CACHE") or os.environ.get("CINE_CACHE") or ".kino-cache") / name
     p.mkdir(parents=True, exist_ok=True)
     return p
 

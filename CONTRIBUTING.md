@@ -1,6 +1,6 @@
-# Contributing to cine-sleuth
+# Contributing to kino-sleuth
 
-Thanks for your interest in improving **cine-sleuth**. Follow these guidelines so the skill stays reliable, fast, honest about uncertainty, and legally clean for open-source distribution.
+Thanks for your interest in improving **kino-sleuth**. Follow these guidelines so the skill stays reliable, fast, honest about uncertainty, and legally clean for open-source distribution.
 
 ## 1. Keep `vendor/geo-sleuth/` unmodified
 
@@ -12,7 +12,7 @@ Every PR modifying a script in `scripts/` should include:
 
 1. **The failure or gap**: a concrete case or bug the current script gets wrong (with the command and output).
 2. **A general fix**: no per-film magic constants. New thresholds or fallback matchers must be capped and have a CLI switch to reproduce the baseline (e.g. `--matcher sift`, `--coarse-mode grid`, `--no-dino`, `--no-sub`).
-3. **Offline unit tests** in `tests/test_cine_sleuth.py` that run without network access.
+3. **Offline unit tests** in `tests/test_kino_sleuth.py` that run without network access.
 4. **Clean PEP 723 dependencies**: declare only what the script actually imports so `uv run` stays fast across macOS, Linux, and Windows.
 
 ## 3. Copyright and privacy rules (strict)
@@ -26,10 +26,10 @@ Every PR modifying a script in `scripts/` should include:
 
 ## 5. Before opening a PR
 
-Run these checks from inside `cine-sleuth/`:
+Run these checks from inside `kino-sleuth/`:
 
 ```bash
-uv run tests/test_cine_sleuth.py
+uv run tests/test_kino_sleuth.py
 uv run scripts/doctor.py
 python3 -m py_compile scripts/*.py tools/*.py tests/*.py
 ```
