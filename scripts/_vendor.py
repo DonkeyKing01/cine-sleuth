@@ -38,6 +38,21 @@ def neg_coords(argv: list[str]) -> list[str]:
     return [" " + a if re.match(r"^-\d[\d.]*(,-?[\d.]+)+$", a) else a for a in argv]
 
 
+def is_mainland_china(lat: float, lon: float) -> bool:
+    """True for mainland China (Baidu Panoramas / GCJ-02); False for Hong Kong, Macau, Taiwan and overseas."""
+    import geo
+    if geo._out_of_china(lat, lon):
+        return False
+    # Exclude Hong Kong, Macau, and Taiwan (all have full Google Street View & WGS84 mapping).
+    if 22.14 <= lat <= 22.56 and 113.82 <= lon <= 114.45:
+        return False  # Hong Kong
+    if 22.10 <= lat <= 22.22 and 113.52 <= lon <= 113.60:
+        return False  # Macau
+    if 21.85 <= lat <= 25.35 and 119.30 <= lon <= 122.10:
+        return False  # Taiwan
+    return True
+
+
 def parse_latlon(s: str) -> tuple[float, float]:
     """Parse 'lat,lon' with range validation."""
     parts = [x.strip() for x in s.split(",")]
@@ -219,5 +234,5 @@ def normalize_pose(raw: dict | None) -> dict | None:
 
 
 __all__ = ["SKILL_DIR", "VENDOR", "VENDOR_SCRIPTS", "PROXY_HELP", "UA", "WIKI_UA", "cache_dir", "curl_args",
-           "urllib", "fetch_bytes", "fmt_date", "font", "http_file", "http_json", "http_text", "neg_coords",
+           "urllib", "fetch_bytes", "fmt_date", "font", "http_file", "http_json", "http_text", "is_mainland_china", "neg_coords",
            "normalize_pose", "parse_latlon", "resolve_file", "resolve_proxy", "run_vendor", "vendor_commit"]

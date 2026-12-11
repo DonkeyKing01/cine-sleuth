@@ -325,7 +325,7 @@ def links(lat: float, lon: float, lang: str = "zh") -> list[tuple[str, str]]:
     out = [("Google Maps", f"https://www.google.com/maps/search/?api=1&query={lat:.6f},{lon:.6f}"),
            ("Apple Maps", f"https://maps.apple.com/?ll={lat:.6f},{lon:.6f}&q={lat:.6f},{lon:.6f}"),
            ("OpenStreetMap", f"https://www.openstreetmap.org/?mlat={lat:.6f}&mlon={lon:.6f}#map=19/{lat:.6f}/{lon:.6f}")]
-    if not geo._out_of_china(lat, lon):
+    if _vendor.is_mainland_china(lat, lon):
         glat, glon = geo.wgs2gcj(lat, lon)
         out.append((L["amap"], f"https://uri.amap.com/marker?position={glon:.6f},{glat:.6f}"))
         blat, blon = geo.gcj2bd(glat, glon)
@@ -1160,7 +1160,7 @@ def main() -> None:
     # 5. Scannable Map QR Code Card (strictly ONLY when pose_ok)
     # Rule: mainland China -> dual QR (Amap GCJ-02 + Google Maps WGS84); outside China -> Google Maps only.
     if pose_ok and np_pose:
-        in_cn = not geo._out_of_china(np_pose["lat"], np_pose["lon"])
+        in_cn = _vendor.is_mainland_china(np_pose["lat"], np_pose["lon"])
         nav = links(np_pose["lat"], np_pose["lon"], lang=lang)
         google_url = nav[0][1]
         amap_url = next((u for n, u in nav if ("高德" in n or "Amap" in n)), None)

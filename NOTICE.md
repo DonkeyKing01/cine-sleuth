@@ -48,14 +48,3 @@ Google Street View and satellite tiles, Esri World Imagery, Baidu image search /
 the same access patterns as upstream geo-sleuth. Optional DINOv2 fallback reuses `facebook/dinov2-small`
 already cached by vendored `match.py`. Movie stills are copyrighted by their owners; this skill analyses
 stills the user supplies and never redistributes them.
-
-## Documentation showcase assets (`docs/`)
-
-No copyrighted movie stills are included in this repository. All images in `docs/` are derived from
-verified Public Domain or Creative Commons Wikimedia Commons media plus live outputs rendered by
-`cine-sleuth`:
-
-- `File:Forrest Gump Point, Monument Valley, Utah.jpg` — Christian David, Wikimedia Commons (CC BY-SA 4.0)
-- `File:Charade 1963 Audrey Hepburn.jpg` — *Charade* (1963), Wikimedia Commons (Public Domain)
-- `File:Colonnade du Palais Royal.jpg` — Stockholm, Wikimedia Commons (CC BY-SA 4.0)
-- `File:Safety Last (1923) sceenshot.jpg` — *Safety Last!* (1923), Wikimedia Commons (Public Domain)

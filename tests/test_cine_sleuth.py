@@ -385,6 +385,15 @@ def test_card_china_dual_qr(tmp_path: Path):
     assert all("amap" not in u.lower() for _, u in nav_us)
 
 
+def test_is_mainland_china_excludes_hk_macau_taiwan():
+    assert _vendor.is_mainland_china(31.2438, 121.4744) is True   # Shanghai
+    assert _vendor.is_mainland_china(29.5626, 106.5778) is True   # Chongqing
+    assert _vendor.is_mainland_china(22.2915, 114.2082) is False  # Hong Kong
+    assert _vendor.is_mainland_china(22.1987, 113.5439) is False  # Macau
+    assert _vendor.is_mainland_china(25.0330, 121.5654) is False  # Taipei
+    assert _vendor.is_mainland_china(35.3092, 139.5289) is False  # Kamakura
+
+
 if __name__ == "__main__":
     import pytest
     raise SystemExit(pytest.main([__file__, "-v"]))

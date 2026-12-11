@@ -71,7 +71,7 @@ def main() -> None:
     span = max((geo.distance(centre, (s["lat"], s["lon"])) for s in order), default=0.0)
     g_url = "https://www.google.com/maps/dir/" + "/".join(f"{s['lat']:.6f},{s['lon']:.6f}" for s in order)
     nav_links: dict[str, str] = {"google_maps": g_url}
-    if not geo._out_of_china(centre[0], centre[1]) and len(order) >= 2:
+    if _vendor.is_mainland_china(centre[0], centre[1]) and len(order) >= 2:
         s0 = geo.wgs2gcj(order[0]["lat"], order[0]["lon"])
         s1 = geo.wgs2gcj(order[-1]["lat"], order[-1]["lon"])
         nav_links["amap"] = (f"https://uri.amap.com/navigation?from={s0[1]:.6f},{s0[0]:.6f},{_vendor.urllib.parse.quote(order[0]['name'])}"

@@ -623,7 +623,7 @@ class BaiduSource:
 def make_source(engine: str, lat: float, lon: float, proxy: str | None, cache: Path, zoom: int):
     """auto: Baidu inside mainland China (Google has no coverage there), Google elsewhere."""
     if engine == "auto":
-        engine = "baidu" if not geo._out_of_china(lat, lon) else "gsv"
+        engine = "baidu" if _vendor.is_mainland_china(lat, lon) else "gsv"
     if engine == "baidu":
         return BaiduSource(proxy, cache, zoom)
     return GsvSource(proxy, cache, zoom)

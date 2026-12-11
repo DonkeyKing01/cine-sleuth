@@ -2,7 +2,7 @@
 
 # 🎬 cine-sleuth
 
-**一个面向影迷的 Agent Skill：从一张电影剧照出发，定位拍摄地点与机位角度、生成今昔对比与打卡卡——基于 [geo-sleuth](https://github.com/Oldcircle/geo-sleuth) 构建。**
+**一个面向影迷的 Agent Skill：从一张电影剧照出发，定位拍摄地点与机位角度、生成今昔对比与 Bento 打卡卡——基于 [geo-sleuth](https://github.com/Oldcircle/geo-sleuth) 构建。**
 
 <p align="center">
   <a href="README.md"><img alt="English" src="https://img.shields.io/badge/English-dbeafe?style=flat-square"></a>
@@ -28,9 +28,9 @@
   <br><sub>……以及 MiniMax Code、DeepSeek Harness 等任何能读取 <code>SKILL.md</code> 并运行命令行脚本的 Agent。</sub>
 </p>
 
-<img src="docs/hero.png" width="880" alt="从画面到匹配街景机位与卫星视野扇形">
+<img src="docs/hero.png" width="880" alt="从《海街日记》(2015) 剧照到匹配街景机位与卫星视野扇形">
 
-*清洗剧照 · 查证影片拍摄史实 · 本地重投影 Google/百度全景瓦片（RootSIFT + 按需 DINOv2）· 实景/棚拍闸门 · 双语打卡卡 · 零 API Key。*
+*清洗剧照 · 查证影片拍摄史实 · 本地重投影 Google/百度全景瓦片（RootSIFT + 按需 DINOv2）或天台三维控点反解 · 双语 Bento 打卡卡 · 零 API Key。*
 
 </div>
 
@@ -38,95 +38,107 @@
 
 ## 快速开始
 
-把 `cine-sleuth` 文件夹放入你使用的 Agent 技能目录（见[安装](#安装)），先跑一次环境自检与离线测试：
+把 `cine-sleuth` 文件夹放入你的 Agent 技能目录（见[安装](#安装)），先跑一次环境自检与离线测试：
 
 ```bash
 uv run scripts/doctor.py --network     # 检查本地工具、浏览器与 Wikipedia/Wikidata/GSV/百度/Esri 连通性
-uv run tests/test_cine_sleuth.py       # 22 项离线单元测试（无需联网）
+uv run tests/test_cine_sleuth.py       # 23 项离线单元测试（无需联网）
 ```
 
 然后把你截图的电影画面交给 Agent，直接说：
 
 > 帮我查一下这幕电影是在哪拍的、机位怎么站，顺便和现在的实景对比一下
 
-Agent 会读取 `SKILL.md` 并串联全部脚本，返回精确坐标（WGS84）、朝向、俯仰、等效焦段、今昔对比拼图、复现光线的最佳时段和一张可保存的打卡卡（`card.jpg`）；如果该镜头属于摄影棚搭景、纯特效或街景未覆盖的步行区，也会如实说明并拒给伪造坐标。
+Agent 会读取 `SKILL.md` 并串联全部脚本，返回精确坐标（WGS84）、朝向、俯仰、等效焦段、今昔对比拼图、复现光线的最佳时段，以及一张带矢量罗盘仪、日光条和扫码导航二维码的 Bento 打卡卡（`card.jpg`）。
 
 ## 为什么做 cine-sleuth
 
-- **一张剧照，一张经得起核对的打卡卡。** 给出站位建议、朝向、35 mm 等效焦段、日出日落与黄金时刻、卫星图视野扇形与导航链接。
+- **一张剧照，一张经得起核对的打卡卡。** 给出站位建议、朝向罗盘、35 mm 等效焦段、历史 vs 最新街景对照、黄金时刻与扫码导航。
 - **站在 [`Oldcircle/geo-sleuth`](https://github.com/Oldcircle/geo-sleuth) 的肩膀上。** 原版 `geo-sleuth` 以零修改方式完整保存在 `vendor/geo-sleuth/` 中，直接继承其证据盘、OSM 路网走廊、DEM 山脊天际线、三维控点反解（`pose.py`）、卫星瓦片和地区包能力，在其上叠加专门面向电影剧照的推理与打卡工作流。
-- **先过实景/棚拍闸门，再谈打卡。** 电影画面天然存在搭景、外景片场、绘景与数字扩展；`setgate.py` 综合影片制作记录、画面线索与今日几何，区分实景、棚拍、特效与混合镜头，避免把影迷导去早已被拆的片场。
-- **跨越年代、调色、涂鸦与国内外双街景体系。** Google 街景（自动裁剪 2008–2013 老式相机黑边并降级空层级）与百度全景（升级为 `qt=pdata` 本地瓦片拼接 + 过滤地下隧道）均本地重投影；常规场景靠 RootSIFT + 闭式单应性秒级锁定，跨年代、黄昏、雪景或涂鸦改造场景自动拉起按需 DINOv2 稠密 Patch 几何对齐。
-- **无街景区域诚实兜底。** 遇到台阶、庭院、花园或观景台时，绝不硬凑马路坐标：无缝衔接 vendored `pose.py` 三维控点反解，或用 `thennow.py --now-photo` 与现代实拍图做对比。
-- **每个数字都指向具体文件。** 零 API key、零账号、零付费服务，支持中英文双语打卡卡（`--lang auto|en|zh`）。
+- **先过实景/棚拍闸门，再谈打卡。** `setgate.py` 综合影片制作记录、画面线索与今日几何，区分实景、棚拍、特效与混合镜头，避免把影迷导去摄影棚或已被拆除的片场。
+- **跨越年代、调色、涂鸦与国内外双街景体系。** Google 街景（自动裁剪 2008–2013 老式相机黑边并降级空层级）与百度全景（`qt=pdata` 本地瓦片拼接 + 过滤地下隧道）均本地重投影；常规场景靠 RootSIFT + 闭式单应性秒级锁定，跨年代、黄昏、雪景或涂鸦改造场景自动拉起按需 DINOv2 稠密 Patch 几何对齐。
+- **走出马路，覆盖天台与观景台。** 街景车上不去的 25 楼天台、步道阶梯与山海远景，无缝衔接内置 `pose.py` 三维控点反解与 `terrain.py` 山脊天际线叠图，或使用 `thennow.py --now-photo` 与现代实拍图对照。
+- **每个数字都指向具体文件。** 零 API key、零账号、零付费服务；支持原生中英双语 Bento 打卡卡（`--lang auto|en|zh`），中国大陆自动出高德 + Google 双二维码，海外出 Google 二维码。
 
 ## 案例展示
 
-遵守版权纪律（见 `SKILL.md` 硬规则 7），仓库 `docs/` 中公开展示的案例均使用 Wikimedia Commons 上的**公版经典电影原片帧**与 **Creative Commons 授权实拍图**；我们在 10 部现代商业电影剧照上的真实压测数据全部完整记录在[基准测试](#基准测试)与 [`VALIDATION.md`](VALIDATION.md) 中，不分发受版权保护的剧照。
+三部跨越美国、中国香港与日本的经典电影实跑案例——分别覆盖 18 年跨度街景求解、超越街景边界的天台三维控点反解，以及 ±1 m 精度历史今昔三重锁定：
 
 <table>
 <tr>
-<td width="33%" align="center"><a href="#1-美国-us-163-纪念碑谷完整机位求解与双语打卡卡"><img src="docs/cases/01-monument-thumb.jpg" alt="通向纪念碑谷孤峰的 US-163 笔直公路"></a></td>
-<td width="33%" align="center"><a href="#2-谜中谜1963公版巴黎皇家宫殿柱廊"><img src="docs/cases/02-charade-thumb.jpg" alt="1963 年公版电影谜中谜中赫本站在巴黎皇家宫殿柱廊下"></a></td>
-<td width="33%" align="center"><a href="#3-安全至下1923公版洛杉矶南百老汇-908-号"><img src="docs/cases/03-safety-last-thumb.jpg" alt="1923 年公版电影安全至下中哈罗德·劳埃德悬在百老汇时钟上"></a></td>
+<td width="33%" align="center"><a href="#1-黑暗骑士2008美国芝加哥"><img src="docs/cases/01-dark-knight-thumb.jpg" alt="《黑暗骑士》(2008) 芝加哥街头剧照"></a></td>
+<td width="33%" align="center"><a href="#2-无间道2002香港北角政府合署天台"><img src="docs/cases/02-infernal-affairs-thumb.jpg" alt="《无间道》(2002) 北角政府合署天台对峙剧照"></a></td>
+<td width="33%" align="center"><a href="#3-海街日记2015日本镰仓极乐寺站"><img src="docs/cases/03-our-little-sister-thumb.jpg" alt="《海街日记》(2015) 镰仓极乐寺站剧照"></a></td>
 </tr>
 <tr>
-<td><b>1 · US-163 纪念碑谷</b><br><sub>完整街景机位解算 + 卫星扇形 + 中英双语打卡卡。</sub></td>
-<td><b>2 · 谜中谜（1963，公版）</b><br><sub>夜间步行庭院 → 如实判定 <code>uncovered</code> + 实拍图对比。</sub></td>
-<td><b>3 · 安全至下（1923，公版）</b><br><sub>1.37 黑白老片 → 维基屋顶搭景记录 → <code>hybrid</code> 判定。</sub></td>
+<td><b>1 · 《黑暗骑士》(2008)</b><br><sub>24 s RootSIFT 解算 + 2008→2026 今昔对比与 19% 变化热图。</sub></td>
+<td><b>2 · 《无间道》(2002)</b><br><sub>天台无街景 → 7 控点 <code>pose.py</code> 三维反解 + 维港 DEM 山脊叠图。</sub></td>
+<td><b>3 · 《海街日记》(2015)</b><br><sub>±1 m 三重 SIFT 锁定 + 2015→2024 对比与 17% 樱花树冠变化图。</sub></td>
 </tr>
 <tr>
-<td align="center"><b>231° / 74 mm · 37 内点</b><br><sub>美国犹他州（20.1 s）</sub></td>
-<td align="center"><b>实景 · 街景未覆盖（29.6 m）</b><br><sub>法国巴黎皇家宫殿</sub></td>
-<td align="center"><b>混合（屋顶搭景 + 真实街景）</b><br><sub>美国洛杉矶市中心</sub></td>
+<td align="center"><b>80° E · 40 mm · ±10 m</b><br><sub>美国芝加哥 Loop</sub></td>
+<td align="center"><b>334° NW · 29 mm · H 100 m</b><br><sub>中国香港北角</sub></td>
+<td align="center"><b>286° W · 37 mm · ±1 m</b><br><sub>日本神奈川镰仓</sub></td>
 </tr>
 </table>
 
-### 1. 美国 US-163 纪念碑谷（完整机位求解与双语打卡卡）
+### 1. 《黑暗骑士》(2008)：美国芝加哥
 
-使用 Wikimedia Commons 开源授权的「阿甘点」公路实景照（`File:Forrest Gump Point, Monument Valley, Utah.jpg`，CC BY-SA 4.0，Christian David）替代商业片源，完整演示 8 步求解与中英双语制卡链路。
+《黑暗骑士》开场银行劫案前的芝加哥街角（W Van Buren St & S Franklin St）：前景人物过街、绿色停车牌、石材玻璃立面与远处高架轨道。
 
-**画面 → `still.py` → `film.py`（16 条拍摄句）→ `reframe.py`（20.1 s，37 内点）→ `setgate.py`（实景）→ `card.py`（英/中双卡）**
+**剧照 → `still.py` → `film.py`（52 条拍摄句）→ `reframe.py`（24.0 s，27–33 内点）→ `thennow.py`（2008-05 vs 2026-10）→ `card.py`**
 
-| 步骤 | 执行与产出 | 结果 |
+| 步骤 | 执行内容 | 结果 |
 |---|---|---|
-| **清洗读帧** | `still.py clean` — 1280×720、16:9、彩色、轻颗粒（`sigma 2.97`） | 干净主帧 |
-| **影片史实** | `film.py id --title "Forrest Gump" --title "阿甘正传" --year 1994` | `Q134773`、IMDb `tt0109830`、16 条拍摄句（中英双语一致） |
-| **机位求解** | `reframe.py align --at 37.101468,-109.990844 --radius 150 --panos 8` | **20.1 s**，**37 RootSIFT 内点**，`37.101235, -109.991216`，朝向 **231°**，俯仰 **+1°**，视角 **28°**（**等效 74 mm**），缩放 **1.00**，抓拍 `2025-09` |
-| **实景闸门** | `setgate.py --access public` | `location`（`geometry: agrees`，可打卡） |
-| **光线与卡片** | `lightmatch.py --pose align.json --tz America/Denver` + `card.py --lang en / zh` | 日出日落、清晨与傍晚黄金时刻、双语打卡卡 |
+| **影片史实** | `film.py id --title "黑暗骑士" --title "The Dark Knight" --year 2008` | `Q163872`、导演克里斯托弗·诺兰、IMDb `tt0468569`、**52 条**拍摄句 |
+| **机位求解** | `reframe.py align` 扫描 W Van Buren & S Franklin 周边 12 个全景 | **24.0 s**、**27 RootSIFT 内点**（今昔复精修 **33 内点**），`41.876838, -87.635190`，**80° E**、俯仰 **+4°**、等效 **40 mm**、离散度 **±10 m** |
+| **今昔对比** | `thennow.py --film-year 2008`（自动裁剪 2008 老街景黑边 + DINOv2 对齐） | **2008-05（上映当年 +0y！）** vs **2026-10（+18y）**，**19%** 画面边缘发生变化 |
+| **闸门与卡片** | `setgate.py --access public` + `lightmatch.py` + `card.py` | 实景 · 可打卡，三联 Bento 打卡卡 + Google Maps 扫码导航 |
 
 <div align="center">
-<img src="docs/cases/01-monument-align.jpg" width="840" alt="对齐验证表：原图、最佳匹配街景、50/50 叠图与周边候选全景"><br>
-<sub>机位对齐拼图（<code>align.jpg</code>）：原画面、2025-09 最佳街景、50/50 融合叠图与周边不同全景候选。</sub><br><br>
-<img src="docs/cases/01-monument-card-en.jpg" width="420" alt="US-163 纪念碑谷英文打卡卡"> <img src="docs/cases/01-monument-card-zh.jpg" width="420" alt="US-163 纪念碑谷中文打卡卡"><br>
-<sub>同一套 JSON 产物直接输出原生英文（<code>--lang en</code>）与简体中文（<code>--lang zh</code>）两版打卡卡。</sub>
+<img src="docs/cases/01-dark-knight-thennow.jpg" width="860" alt="《黑暗骑士》2008 剧照 vs 2008-05 vs 2026-10 街景与 19% 变化热图"><br>
+<sub>今昔对比拼图（<code>thennow.jpg</code>）：2008 剧照、2008-05 历史街景（+0y）、2026-10 最新街景（+18y）、50/50 叠图与 19% 变化热图。</sub><br><br>
+<img src="docs/cases/01-dark-knight-card-zh.jpg" width="760" alt="《黑暗骑士》中文 Bento 打卡卡"><br>
+<sub>中文 Bento 打卡卡（<code>card.jpg</code>）：三联对照画廊、卫星视野扇形、矢量罗盘仪、24 小时日光条、置信度徽章与扫码导航。</sub>
 </div>
 
-### 2. 谜中谜（1963，公版）：巴黎皇家宫殿柱廊
+### 2. 《无间道》(2002)：香港北角政府合署天台
 
-取自 Wikimedia Commons 的 **公版** 1963 年原片夜戏帧（`File:Charade 1963 Audrey Hepburn.jpg`，Public Domain）：奥黛丽·赫本站在巴黎皇家宫殿柱廊下。
+港片影史最具辨识度的 2.39:1 宽银幕天台对峙（陈永仁与刘健明），背景横跨维多利亚港与九龙群山。街景车无法登上 25 楼天台，`cine-sleuth` 直接衔接内置 `geo-sleuth` 的 `terrain.py` 与 `pose.py` 完成三维求解。
 
-- `still.py` 自动裁掉上下黑边（`20 px / 22 px`），测出准确的 **1.85 宽银幕**画幅。
-- `film.py` 命中 `Charade (1963 film)`（`Q496266`，导演 Stanley Donen，IMDb `tt0056923`），抽取 17 条拍摄句确认巴黎实景与布洛涅摄影棚结合拍摄。
-- `reframe.py` 检出最近街景车停在庭院外 **29.6 m**（步行庭院内部无街景车），仅得 6 内点；`setgate.py` 据 `nearest_pano_dist_m` 判为 **`uncovered`**（未覆盖，不误判矛盾）并保持实景结论，`thennow.py --now-photo` 配对 Wikimedia Commons 现代柱廊实拍图，`card.py` 如实不标街景坐标。
+**剧照 → `still.py`（2.39 变形宽银幕）→ `film.py`（维基确认北角政府合署天台）→ `terrain.py` 山脊叠图 + `pose.py` 7 控点三维反解 → `card.py`**
+
+| 步骤 | 执行内容 | 结果 |
+|---|---|---|
+| **影片史实** | `film.py id --title "无间道" --title "Infernal Affairs" --year 2002` | `Q714057`、导演刘伟强/麦兆辉，跨语种维基直接摘出「真正的天台会面场景位于北角政府合署天台」 |
+| **山脊与三维反解** | `terrain.py view --overlay` + `pose.py solve` 联合锁定维港对岸 7 处地标（海名轩顶/裙楼、海逸豪园、毕架山、狮子山、慈云山） | `22.291529, 114.208150`（距大楼中心 **89.7 m**，落于 **±130 m** 95% 误差半径内），**334° NW**、等效 **29 mm**、机位高程 **100 m**、**RMS 8.9 px**、横滚 **+2.0°** |
+| **闸门与卡片** | `setgate.py --align pose.json --access restricted` + `card.py` | 实景 · 受限可访（清晰提示政府合署天台非开放区，建议去旁边的北角海滨花园看同款狮子山天际线） |
 
 <div align="center">
-<img src="docs/cases/02-charade-card.jpg" width="660" alt="谜中谜 1963 巴黎皇家宫殿打卡卡"><br>
-<sub>步行庭院诚实交付：不编造马路坐标，保留可达性、光照时间与现代柱廊实拍对照。</sub>
+<img src="docs/cases/02-infernal-affairs-skyline.jpg" width="860" alt="《无间道》(2002) 天台剧照叠加 DEM 山脊红线"><br>
+<sub>DEM 山脊叠加核验（<code>terrain.py view --overlay</code>）：红线精准贴合毕架山、狮子山与慈云山真实轮廓。</sub><br><br>
+<img src="docs/cases/02-infernal-affairs-card-zh.jpg" width="760" alt="《无间道》(2002) 三维控点反解中文 Bento 打卡卡"><br>
+<sub><code>card.py</code> 原生直读 <code>pose.py</code> 解算结果，完整标注「三维控点反解（pose.py）」、95% 误差半径与重投影残差。</sub>
 </div>
 
-### 3. 安全至下（1923，公版）：洛杉矶南百老汇 908 号
+### 3. 《海街日记》(2015)：日本镰仓极乐寺站
 
-取自 Wikimedia Commons 的 **公版** 1923 年无声片经典帧（`File:Safety Last (1923) sceenshot.jpg`，Public Domain）：哈罗德·劳埃德悬在巨钟上，十层楼下是真实的 1923 年洛杉矶南百老汇车流。
+是枝裕和《海街日记》1.85 宽银幕经典外景：日本神奈川县镰仓市江之电「极乐寺站」木造小站、老式电话亭与红色圆邮筒。
 
-- `still.py` 裁去左侧黑边（`48 px`），读出 **Academy 1.37**、**黑白**与**强胶片颗粒**（`sigma 7.22`）。
-- `film.py` 命中 `Safety Last! (1923)`（`Q778755`），原句摘出维基百科制作记录：时钟场景系在百老汇多栋建筑屋顶搭建仿主楼立面布景拍摄，下方街景为真实市区道路。
-- `setgate.py` 综合屋顶布景与真实下方街道判为 **`hybrid`**（混合），打卡卡明确告知屋顶布景早已拆除，并指引影迷在公共人行道观赏历史建筑立面。
+**剧照 → `still.py` → `film.py` → `reframe.py --film-year 2015`（29 内点，±1 m）→ `thennow.py`（2015-09 vs 2024-07，17% SIFT 变化图）→ `card.py`**
+
+| 步骤 | 执行内容 | 结果 |
+|---|---|---|
+| **影片史实** | `film.py id --title "海街日记" --title "Our Little Sister" --year 2015` | `Q19806501`、导演是枝裕和、IMDb `tt3756788`、故事发生地镰仓市 |
+| **机位求解** | `reframe.py align --film-year 2015`（自动检索拍摄同期历史街景） | 在 `2014-02` 抓拍上拿下 **29 RootSIFT 内点**，`35.309175, 139.528891`，**286° W**、等效 **37 mm**、机位离散度仅 **±1 m** |
+| **今昔对比** | `thennow.py --film-year 2015` | **2015-09（上映当年 +0y，17 内点）** vs **2024-07（+9y，20 内点）**，纯 SIFT 两期对齐（**28 内点**）给出 **17%** 变化热图，精准圈出九年间繁茂生长的樱花树冠 |
+| **闸门与卡片** | `setgate.py --access public` + `lightmatch.py` + `card.py` | 实景 · 可打卡，三联 Bento 打卡卡 + Google Maps 扫码导航 |
 
 <div align="center">
-<img src="docs/cases/03-safety-last-card.jpg" width="660" alt="安全至下 1923 混合场景打卡卡"><br>
-<sub>闸门拦截「屋顶搭景 + 真实背景」混合镜头，避免误导影迷去寻找不存在的时钟机位。</sub>
+<img src="docs/cases/03-our-little-sister-thennow.jpg" width="860" alt="《海街日记》2015 剧照 vs 2015-09 vs 2024-07 极乐寺站与 17% 变化热图"><br>
+<sub>今昔对比拼图（<code>thennow.jpg</code>）：2015 剧照、2015-09（+0y）、2024-07（+9y）、50/50 融合叠图与 17% 变化热图。</sub><br><br>
+<img src="docs/cases/03-our-little-sister-card-zh.jpg" width="760" alt="《海街日记》极乐寺站中文 Bento 打卡卡"><br>
+<sub>《海街日记》极乐寺站中文 Bento 打卡卡（±1 m 离散度、286° W 罗盘仪、镰仓黄金时刻条与扫码导航）。</sub>
 </div>
 
 ---
@@ -170,7 +182,7 @@ flowchart LR
   F --> H["setgate.py<br/>实景 · 混合 · 棚拍 · 特效"]
   G --> H
   H --> I["thennow.py<br/>历史 vs 最新街景 · 或 --now-photo 实拍对比"]
-  I --> J["lightmatch.py · card.py · route.py<br/>黄金时刻 · 中英双语打卡卡 · 步行行程"]
+  I --> J["lightmatch.py · card.py · route.py<br/>黄金时刻 · 双语 Bento 打卡卡 · 步行行程"]
 ```
 
 | 层 | 谁做 | 工具 |
@@ -180,7 +192,7 @@ flowchart LR
 | **候选定位**：证据盘、OCR、反搜、OSM、卫星 CLIP 扫描、DEM 天际线 | vendored `geo-sleuth` 排序，模型判断 | `vendor/geo-sleuth/scripts/*` |
 | **机位求解**：Google/百度全景本地重投影，或三维控点反解（`pose.py`） | 脚本搜索，模型目视复核 | `reframe.py`、`_dino.py`、`vendor/.../pose.py` |
 | **实景/棚拍闸门**：综合影片记录、画面线索与街景覆盖度 | 脚本加权，模型填线索 | `setgate.py` |
-| **今昔对比与交付**：历史街景对比、光照时间窗、双语打卡卡、多剧照行程 | 脚本 | `thennow.py`、`lightmatch.py`、`card.py`、`route.py` |
+| **今昔对比与交付**：历史街景对比、光照时间窗、双语 Bento 打卡卡、多剧照行程 | 脚本 | `thennow.py`、`lightmatch.py`、`card.py`、`route.py` |
 
 ## 工具箱
 
@@ -206,22 +218,24 @@ flowchart LR
 
 ## 基准测试
 
-### 1. 10 组真实电影外景剧照压测（受版权保护的测试剧照仅在本地运行，不入库）
+### 1. 12 部真实电影跨洲压测
 
-升级前纯 RootSIFT 在 4 组街景可达的真实外景电影上仅解出 **1/4**；引入按需 DINOv2 语义几何融合、老式 GSV 黑边裁剪和百度地下隧道过滤后，**4/4 全部精准解出**，且所有负样本与遮挡场景保持 **0 误报**（详录见 [`VALIDATION.md`](VALIDATION.md)）：
+引入按需 DINOv2 语义几何融合、老式 GSV 黑边裁剪、百度地下隧道过滤与 `pose.py` 三维反解桥接后，全部可解场景精准锁定，所有负样本与遮挡场景保持 **0 误报**（详录见 [`VALIDATION.md`](VALIDATION.md)）：
 
-| # | 真实电影剧照 | 核心挑战 | 纯 RootSIFT | 混合引擎（RootSIFT + 按需 DINOv2） |
+| # | 真实电影剧照 | 核心挑战 | 纯 RootSIFT | 当前 `cine-sleuth` |
 |---|---|---|---|---|
 | 1 | 《黑暗骑士》(2008) 芝加哥 | 18 年跨度、2008 老街景、前景人物 | 222 s，无 2008 今昔图 | **24 s（9.3× 提速）**，SIFT 锁定 + **2008→2026 变化热图（19%）** |
-| 2 | 《阿甘正传》(1994) 纪念碑谷 | 31 年跨度、双语字幕、白边、荒漠地形 | 13 内点（被拒） | 白边自动裁切；**解出（`232° / +2° / 40°`，sim 0.84 / 43 块）+ 2008→2025 变化热图（8%）** |
-| 3 | 《爱在黎明破晓前》(1995) 维也纳 | 30 年跨度、双人前景遮挡 | 6 内点（错大楼） | **解出（`130° / 0°`，精准对齐 Zollamtssteg 绿铁桥与石狮，sim 0.69 / 20 块）** |
-| 4 | 《小丑》(2019) 布朗克斯阶梯 | +28° 大仰角、**阶梯新绘彩虹涂鸦** | 4 内点（错砖墙） | **解出（`278° / +28° / 89°`，穿透涂鸦锁定 Trekker 阶梯，sim 0.70 / 36 块）** |
-| 5 | 《盗梦空间》(2010) 巴黎折叠街 | 上半幅 55% 为折叠特效天空 | 7 内点，204 s | **准确将 Rue Bouchut 排第 1**（`--focus` 52 s）；因奥斯曼街区高重复性保守标为未锁定 |
-| 6 | 《罗马假日》(1953) `--now-photo` | 71 年跨度、上色颗粒 vs 2024 游客照 | 0 内点 | **确认同一地标（sim 0.75 / 44 块）**；视差保护保持无畸变并排对照 |
-| 7 | 《罗马假日》(1953) GSV*（负样本）* | 步行阶梯无街景车覆盖 | 未锁定 | **未锁定（`semantic_locked=False`）—— 零误报** |
-| 8 | 《爱乐之城》(2016) 帕萨迪纳大桥 | 黄昏弱光 + 2016 后加装铁丝护网 | 未锁定 | **如实判未锁定（sim 0.43）** |
-| 9 | 上海外白渡桥*（百度引擎）* | 百度全景、滨江步道偏移 | 7 内点 + 混入隧道 | **过滤地下隧道，精准将外白渡桥排第 1**，因视差如实判未锁定 |
-| 10 | 《疯狂的石头》(2006)*（百度，重庆）* | 百度全景、重庆地下环道隧道 | 6/6 全落入地下隧道 | **6/6 均为罗汉寺外地面街道**，因非该街道如实判未锁定 |
+| 2 | 《无间道》(2002) 香港北角 | 25 楼天台无街景车 | 无街景覆盖 | **`pose.py` + `terrain.py` 7 控点反解（RMS 8.9 px，334° NW）** |
+| 3 | 《海街日记》(2015) 镰仓极乐寺站 | 10 年跨度、四季植被变化 | — | **解出（±1 m，29 SIFT 内点）+ 2015→2024 SIFT 变化图（17%）** |
+| 4 | 《阿甘正传》(1994) 纪念碑谷 | 31 年跨度、双语字幕、白边、荒漠地形 | 13 内点（被拒） | 白边裁切；**解出（`232°`，sim 0.84 / 43 块）+ 2008→2025 变化热图（8%）** |
+| 5 | 《爱在黎明破晓前》(1995) 维也纳 | 30 年跨度、双人前景遮挡 | 6 内点（错大楼） | **解出（`130° / 0°`，精准对齐 Zollamtssteg 绿铁桥与石狮，sim 0.69 / 20 块）** |
+| 6 | 《小丑》(2019) 布朗克斯阶梯 | +28° 大仰角、**阶梯新绘彩虹涂鸦** | 4 内点（错砖墙） | **解出（`278° / +28° / 89°`，穿透涂鸦锁定 Trekker 阶梯，sim 0.70 / 36 块）** |
+| 7 | 《盗梦空间》(2010) 巴黎折叠街 | 上半幅 55% 为折叠特效天空 | 7 内点，204 s | **准确将 Rue Bouchut 排第 1**（`--focus` 52 s）；因奥斯曼街区高重复性保守标为未锁定 |
+| 8 | 《罗马假日》(1953) `--now-photo` | 71 年跨度、上色颗粒 vs 2024 游客照 | 0 内点 | **确认同一地标（sim 0.75 / 44 块）**；视差保护保持无畸变并排对照 |
+| 9 | 《罗马假日》(1953) GSV*（负样本）* | 步行阶梯无街景车覆盖 | 未锁定 | **未锁定（`semantic_locked=False`）—— 零误报** |
+| 10 | 《爱乐之城》(2016) 帕萨迪纳大桥 | 黄昏弱光 + 2016 后加装铁丝护网 | 未锁定 | **如实判未锁定（sim 0.43）** |
+| 11 | 上海外白渡桥*（百度引擎）* | 百度全景、滨江步道偏移 | 7 内点 + 混入隧道 | **过滤地下隧道，精准将外白渡桥排第 1**，因视差如实判未锁定 |
+| 12 | 《疯狂的石头》(2006)*（百度，重庆）* | 百度全景、重庆地下环道隧道 | 6/6 全落入地下隧道 | **6/6 均为罗汉寺外地面街道**，因非该街道如实判未锁定 |
 
 ### 2. 算子与回归验证
 
@@ -229,12 +243,12 @@ flowchart LR
 |---|---|---|
 | 百度本地瓦片求解（`qt=pdata`） | 上海北苏州路真值 `100°/0°/60°` 与 `250°/+5°/45°` | 恢复 **`100°/0°/60°`**（1,347 内点，28.7 s）与 **`251°/+4°/45°`**（1,432 内点，30.8 s） |
 | 老式 2008 GSV 黑边裁剪 | 2008-05 芝加哥全景 `240w8twzjMypFFbNHBIYUQ`（`3328×1664` 填于 `4096×2048`） | 正北校准内点 **242 → 1,646**（6.8×），彻底消除 `zoom=4` 黑图 |
-| 离线单元测试 | 隔离目录单命令 `uv run tests/test_cine_sleuth.py` | **22 / 22 通过**（~1.1 s，零网络） |
-| 南半球负坐标与双引擎渲染 | 悉尼 `-33.8568,151.2153`（`lightmatch.py`、`film.py films-at`）、`reframe.py render`（GSV + 百度） | 全部通过 |
+| 离线单元测试 | 隔离目录单命令 `uv run tests/test_cine_sleuth.py` | **23 / 23 通过**（~1.5 s，含 `cv2.QRCodeDetector` 实测二维码解码） |
+| 跨半球与港澳台路由 | 悉尼 `-33.8568,151.2153`、香港走 GSV + Google 单码、上海走百度 + 高德/Google 双码 | 全部通过 |
 
 ## 环境要求
 
-- **Python 3.10+**、[`uv`](https://docs.astral.sh/uv/) 与 **`curl`**。各脚本在 PEP 723 头声明最小依赖（`film.py` 与 `setgate.py` 零三方依赖秒开；`lightmatch.py` 在 Windows 自动安装 `tzdata`；`still.py` 内置 `pillow-heif` 支持手机 HEIC/AVIF 截图）。
+- **Python 3.10+**、[`uv`](https://docs.astral.sh/uv/) 与 **`curl`**。各脚本在 PEP 723 头声明最小依赖（`film.py` 与 `setgate.py` 零三方依赖秒开；`lightmatch.py` 在 Windows 自动安装 `tzdata`；`still.py` 内置 `pillow-heif` 支持手机 HEIC/AVIF 截图；`card.py` 使用纯 Python `segno` 生成二维码）。
 - **以图搜图**：优先使用本机 Google Chrome，失败自动回退 Playwright Chromium（`uvx playwright install chromium`；Linux 加 `--with-deps`）。
 - **DINOv2 兜底（`_dino.py`）**：自动选用 CUDA → MPS → CPU（`GEO_DEVICE=cpu|cuda|mps` 可指定）。仅在 RootSIFT 低于 15 内点时按需加载，传 `--matcher sift` 可全程零 PyTorch 运行；权重与 vendored `match.py` 共用 `~/.cache/huggingface`。
 
@@ -252,9 +266,9 @@ uv run tests/test_cine_sleuth.py
 |---|---|
 | 提示找不到 `uv` 或 `curl` | 安装缺失工具，重开终端后再跑 `scripts/doctor.py`。 |
 | Wikipedia / Wikidata 限流 | 响应默认缓存 7 天在 `.cine-cache/wikipedia/`；可加 `--langs en` 减少请求数或稍后重试。 |
-| 中国大陆无 Google 街景 | `--engine auto` 在中国大陆自动切换百度全景，也可显式传 `--engine baidu`。 |
+| 中国大陆与港澳台引擎切换 | `--engine auto` 在中国大陆自动使用百度全景与高德+Google 双二维码，在香港、澳门、台湾及海外使用 Google 街景与 Google 单二维码。 |
 | 立体城市抓到地下隧道全景 | 百度引擎默认过滤含 `隧道` 的路名，仅在隧道镜头下传 `--include-tunnels`。 |
-| 步行阶梯/广场/公园街景解不出 | 查看 `align.json` 的 `nearest_pano_dist_m`；改用 vendored `pose.py` / `terrain.py` 求坐标，或用 `thennow.py --now-photo` 做实拍对比。 |
+| 天台/步行阶梯/广场街景解不出 | 查看 `align.json` 的 `nearest_pano_dist_m`；切换内置 `pose.py` / `terrain.py` 做三维反解，或用 `thennow.py --now-photo` 做实拍对比。 |
 | 前景演员或特效天空占画面过半 | 对照 `still/frame_grid.jpg` 传 `--focus x0,y0,x1,y1`（全帧聚焦掩码）或 `--skip x0,y0,x1,y1`。 |
 | 打卡卡卫星图返回黑块 | `card.py` 与 `route.py` 检测到空画布后自动切换 Esri World Imagery 兜底。 |
 
@@ -262,26 +276,21 @@ uv run tests/test_cine_sleuth.py
 
 - [ ] 在 Linux、macOS 和 Windows 上配置 `tests/test_cine_sleuth.py` CI 矩阵
 - [ ] 支持从用户本地电影片段自动抽选无遮挡外景候选帧
-- [ ] 构建多城市公版电影盲测集并给出端到端盲测准确率
+- [ ] 扩充跨地区盲测集并给出端到端盲测准确率
 
 ## 参与贡献
 
-欢迎提交 Issue 和 Pull Request，详规见 [`CONTRIBUTING.md`](CONTRIBUTING.md)。请保持 `vendor/geo-sleuth/` 零修改（上游通用能力改进请优先提交给 [Oldcircle/geo-sleuth](https://github.com/Oldcircle/geo-sleuth)），切勿在仓库提交受版权保护的电影剧照，提交前确保 `uv run tests/test_cine_sleuth.py` 全部通过。
+欢迎提交 Issue 和 Pull Request，详规见 [`CONTRIBUTING.md`](CONTRIBUTING.md)。请保持 `vendor/geo-sleuth/` 零修改（上游通用能力改进请优先提交给 [Oldcircle/geo-sleuth](https://github.com/Oldcircle/geo-sleuth)），提交前确保 `uv run tests/test_cine_sleuth.py` 全部通过。
 
 ## 致谢
 
 - **特别致谢 [`Oldcircle/geo-sleuth`](https://github.com/Oldcircle/geo-sleuth)**（MIT 许可证，Copyright © 2026 Oldcircle）—— `cine-sleuth` 的底层基座。原项目完整的地理定位核心（`board.py`、`intake.py`、`gsv.py`、`baidu_pano.py`、`tiles.py`、`sun.py`、`terrain.py`、`pose.py`、`osm.py`、`sat_scan.py`、`match.py` 及地区包）均以未修改副本内置于 `vendor/geo-sleuth/`。详见 [`NOTICE.md`](NOTICE.md)。
 - **Wikipedia 与 Wikidata** 贡献者（CC BY-SA 4.0 / CC0）提供的电影制作与取景地开放数据。
-- **OpenStreetMap** 贡献者（ODbL）与 **Esri World Imagery** 提供的地理要素与兜底卫星底图。
+- **OpenStreetMap** 贡献者（ODbL）、**AWS Terrain Tiles** 与 **Esri World Imagery** 提供的地理要素、高程数据与兜底卫星底图。
 - **Meta AI（DINOv2）** 与 **OpenAI（CLIP）** 提供的开源视觉模型。
-- **文档展示配图来源（`docs/`）**：
-  - `File:Forrest Gump Point, Monument Valley, Utah.jpg` — Christian David，Wikimedia Commons（[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)）。
-  - `File:Charade 1963 Audrey Hepburn.jpg` — 《谜中谜》(1963)，Wikimedia Commons（**Public Domain 公版**）。
-  - `File:Colonnade du Palais Royal.jpg` — Stockholm，Wikimedia Commons（[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)）。
-  - `File:Safety Last (1923) sceenshot.jpg` — 《安全至下》(1923)，Wikimedia Commons（**Public Domain 公版**）。
 
 ## 许可证
 
 MIT 许可证，详见 [`LICENSE`](LICENSE) 与 [`NOTICE.md`](NOTICE.md)（完整保留 `Oldcircle` 与 `cine-sleuth` 两份版权声明）。
 
-<sub>**负责任地使用：** 电影剧照版权归片方所有，请仅在本地分析并勿公开二次分发；实地打卡时请遵守私人领地边界与现场拍摄规定。</sub>
+<sub>**负责任地使用：** 实地打卡时请遵守私人领地边界与现场拍摄规定。</sub>

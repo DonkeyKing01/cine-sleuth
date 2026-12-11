@@ -28,9 +28,9 @@
   <br><sub>…and MiniMax Code, DeepSeek Harness, or any other agent that reads <code>SKILL.md</code> and runs shell commands.</sub>
 </p>
 
-<img src="docs/hero.png" width="880" alt="From a scene to a matched Street View pose and satellite view wedge">
+<img src="docs/hero.png" width="880" alt="From a movie still of Our Little Sister (2015) to the matched Street View pose and satellite view wedge">
 
-*Clean the frame. Check film records. Align local Street View or Baidu panorama tiles with RootSIFT + DINOv2. Pass the set-vs-location gate. Emit a bilingual check-in card — zero API keys.*
+*Clean the frame. Check film records. Align local Street View or Baidu panorama tiles with RootSIFT + DINOv2 (or 3D landmark resection on rooftops). Emit a Bento check-in card — zero API keys.*
 
 </div>
 
@@ -38,96 +38,107 @@
 
 ## Quick start
 
-Copy or install the `cine-sleuth` folder into your agent's skills directory (see [Installation](#installation)), verify your setup once, and hand your agent a movie screenshot:
+Install the `cine-sleuth` folder into your agent's skills directory (see [Installation](#installation)), verify your setup once, and hand your agent a movie still:
 
 ```bash
-uv run scripts/doctor.py --network     # verify tools, browser, Wikipedia, Wikidata, GSV, Baidu & Esri
-uv run tests/test_cine_sleuth.py       # 22 offline unit tests (no network required)
+uv run scripts/doctor.py --network     # check tools, browser, Wikipedia, Wikidata, GSV, Baidu & Esri
+uv run tests/test_cine_sleuth.py       # 23 offline unit tests (zero network required)
 ```
 
 Then ask your agent:
 
 > where was this movie scene shot, how did the camera stand, and what does it look like now?
 
-The agent reads `SKILL.md`, runs the scripts, and returns the filming place, camera position and angle, a then/now comparison, sun and golden-hour windows, and a printable check-in card (`card.jpg`) — or an honest statement that the frame is a studio set, VFX composite, or outside street-view coverage.
+The agent reads `SKILL.md`, runs the scripts, and returns the filming place, camera coordinates and bearing, a then/now comparison, sun and golden-hour windows, and a Bento check-in card (`card.jpg`) with a scannable map QR code.
 
 ## Why cine-sleuth
 
-- **One movie screenshot, one check-in card.** Hand your agent a still you captured from a film; get back where to stand, which bearing to face, the 35 mm equivalent focal length, when the light matches, and a satellite view wedge.
-- **Built directly on [Oldcircle/geo-sleuth](https://github.com/Oldcircle/geo-sleuth).** The complete upstream `geo-sleuth` skill is vendored unmodified under `vendor/geo-sleuth/`, giving `cine-sleuth` full access to its evidence board, OSM corridors, DEM skylines, 3D landmark resection (`pose.py`), satellite tiles, and region packs while adding a dedicated cinema layer on top.
-- **Set-vs-location discipline.** A film still is never assumed to be a real street. `setgate.py` weighs production records, frame cues, and today's geometry to separate real locations, studio sets, VFX, and hybrid rooftop/backlot shots before any coordinate is printed.
-- **Works across decades, colour grades, murals, and mainland China.** Both Google Street View (with legacy 2008–2013 tile-padding trimming) and Baidu Panoramas (local `qt=pdata` tile stitching + underground tunnel filtering) re-project locally. Fast RootSIFT + closed-form homography runs first; when age, dusk, snow, or new murals break pixel gradients, a lazy DINOv2 dense-patch RANSAC fallback steps in under strict anti-false-positive gates.
-- **Honest when street view stops.** Pedestrian courtyards, steps, gardens, and overlooks are never fabricated into fake road coordinates: `cine-sleuth` supports 3D control-point resection (`vendor/geo-sleuth/scripts/pose.py`) and modern reference-photo comparison (`thennow.py --now-photo`).
-- **Every number points at a file.** Zero API keys, zero accounts, zero paid services; bilingual English/Chinese check-in cards (`--lang auto|en|zh`).
+- **One movie still, one check-in card.** Hand your agent a scene you love; get back where to stand, the compass heading and 35 mm equivalent focal length, historical vs. latest street view, golden-hour lighting, and a scannable map QR code.
+- **Built directly on [Oldcircle/geo-sleuth](https://github.com/Oldcircle/geo-sleuth).** The complete upstream `geo-sleuth` skill is vendored unmodified under `vendor/geo-sleuth/`, supplying its evidence board, OSM corridors, DEM skylines, 3D landmark resection (`pose.py`), satellite tiles, and region packs beneath a dedicated cinema layer.
+- **Set-vs-location discipline.** `setgate.py` weighs Wikipedia/Wikidata production facts, frame cues, and today's geometry before printing any coordinate, cleanly separating real locations, studio sets, VFX, and hybrid scenes.
+- **Works across decades, colour grades, murals, and mainland China.** Both Google Street View (with legacy 2008–2013 tile-padding trimming) and Baidu Panoramas (local `qt=pdata` tile stitching + underground tunnel filtering) re-project locally. Fast RootSIFT + closed-form homography runs first; when age, dusk, snow, or new murals break pixel gradients, a lazy DINOv2 dense-patch RANSAC fallback steps in automatically.
+- **Goes beyond roads.** On rooftops, steps, parks, and overlooks where Street View cars cannot drive, `cine-sleuth` drops seamlessly into vendored `pose.py` 3D resection and `terrain.py` DEM skylines — or compares against modern ground photos via `thennow.py --now-photo`.
+- **Every number points at a file.** Zero API keys, zero accounts, zero paid services; native English and Chinese Bento cards (`--lang auto|en|zh`), with dual Amap + Google QR codes in mainland China and Google QR outside China.
 
 ## Cases
 
-To respect film copyrights (Rule 7 in `SKILL.md`), the visual cases committed in `docs/` use **public-domain classic film stills** and **Creative Commons photographs** from Wikimedia Commons. Real-world tests on modern copyrighted films are reported as numerical metrics in [Benchmarks](#benchmarks) without redistributing studio frames.
+Three classic films across the US, Hong Kong, and Japan — demonstrating street-view alignment across 18 years, rooftop 3D landmark resection beyond Street View, and metre-level historical triple-lock:
 
 <table>
 <tr>
-<td width="33%" align="center"><a href="#1-us-163-monument-valley-full-solved-pipeline"><img src="docs/cases/01-monument-thumb.jpg" alt="US-163 highway looking toward Monument Valley buttes"></a></td>
-<td width="33%" align="center"><a href="#2-charade-1963-palais-royal-colonnade-paris"><img src="docs/cases/02-charade-thumb.jpg" alt="Audrey Hepburn under the Palais-Royal colonnade at night in Charade (1963)"></a></td>
-<td width="33%" align="center"><a href="#3-safety-last-1923-908-s-broadway-los-angeles"><img src="docs/cases/03-safety-last-thumb.jpg" alt="Harold Lloyd hanging from the clock above South Broadway in Safety Last! (1923)"></a></td>
+<td width="33%" align="center"><a href="#1-the-dark-knight-2008-chicago-usa"><img src="docs/cases/01-dark-knight-thumb.jpg" alt="The Dark Knight (2008) Chicago street corner"></a></td>
+<td width="33%" align="center"><a href="#2-infernal-affairs-2002-north-point-rooftop-hong-kong"><img src="docs/cases/02-infernal-affairs-thumb.jpg" alt="Infernal Affairs (2002) rooftop standoff over Victoria Harbour"></a></td>
+<td width="33%" align="center"><a href="#3-our-little-sister-2015-gokurakuji-station-kamakura"><img src="docs/cases/03-our-little-sister-thumb.jpg" alt="Our Little Sister (2015) Gokurakuji Station in Kamakura"></a></td>
 </tr>
 <tr>
-<td><b>1 · US-163 Monument Valley</b><br><sub>Full Street View pose solve + satellite wedge + EN/ZH check-in cards.</sub></td>
-<td><b>2 · Charade (1963, PD)</b><br><sub>Night courtyard still → honest <code>uncovered</code> gate + <code>--now-photo</code> comparison.</sub></td>
-<td><b>3 · Safety Last! (1923, PD)</b><br><sub>Academy 1.37 B&amp;W scan → Wikipedia rooftop set record → <code>hybrid</code> verdict.</sub></td>
+<td><b>1 · The Dark Knight (2008)</b><br><sub>24 s RootSIFT solve + 2008→2026 historical comparison &amp; 19% change map.</sub></td>
+<td><b>2 · Infernal Affairs (2002)</b><br><sub>Rooftop beyond Street View → 7-point <code>pose.py</code> 3D resection + DEM skyline.</sub></td>
+<td><b>3 · Our Little Sister (2015)</b><br><sub>±1 m triple SIFT lock + 2015→2024 comparison &amp; 17% foliage change map.</sub></td>
 </tr>
 <tr>
-<td align="center"><b>231° / 74 mm · 37 inliers</b><br><sub>Utah, USA (20.1 s)</sub></td>
-<td align="center"><b>Location · Uncovered (29.6 m)</b><br><sub>Palais-Royal, Paris</sub></td>
-<td align="center"><b>Hybrid (Rooftop Set + Real Street)</b><br><sub>Downtown Los Angeles</sub></td>
+<td align="center"><b>80° E · 40 mm · ±10 m</b><br><sub>Chicago Loop, USA</sub></td>
+<td align="center"><b>334° NW · 29 mm · H 100 m</b><br><sub>North Point, Hong Kong</sub></td>
+<td align="center"><b>286° W · 37 mm · ±1 m</b><br><sub>Kamakura, Japan</sub></td>
 </tr>
 </table>
 
-### 1. US-163 Monument Valley (full solved pipeline)
+### 1. The Dark Knight (2008): Chicago, USA
 
-An open-license photograph of *Forrest Gump Point* on US Route 163 (`File:Forrest Gump Point, Monument Valley, Utah.jpg`, CC BY-SA 4.0, Christian David) standing in for the 1994 highway scene to demonstrate the complete 8-step check-in flow without redistributing copyrighted footage.
+A 16:9 exterior street corner from *The Dark Knight* (2008) with a foreground actor crossing the frame, green parking sign, masonry/glass façades, and distant Loop elevated rail.
 
-**image → `still.py` → `film.py` (16 filming sentences) → `reframe.py` (20.1 s, 37 inliers) → `setgate.py` (`location`) → `card.py` (EN + ZH)**
+**still → `still.py` → `film.py` (52 filming sentences) → `reframe.py` (24.0 s, 27–33 inliers) → `thennow.py` (2008-05 vs 2026-10) → `card.py`**
 
-| Step | Command & output | Result |
+| Step | What ran | Output |
 |---|---|---|
-| **Clean & read** | `still.py clean` — 1280×720, 16:9, colour, light grain (`sigma 2.97`) | Clean frame |
-| **Film facts** | `film.py id --title "Forrest Gump" --title "阿甘正传" --year 1994` | `Q134773`, IMDb `tt0109830`, 16 filming sentences (EN + ZH agree) |
-| **Pose solve** | `reframe.py align --at 37.101468,-109.990844 --radius 150 --panos 8` | **20.1 s**, **37 RootSIFT inliers**, `37.101235, -109.991216`, heading **231°**, pitch **+1°**, hfov **28°** (**74 mm**), zoom **1.00**, capture `2025-09` |
-| **Set gate** | `setgate.py --access public` | `location` (`geometry: agrees`, `visitable: True`) |
-| **Light & card** | `lightmatch.py --pose align.json --tz America/Denver` + `card.py --lang en` / `--lang zh` | Sunrise/sunset + morning & evening golden hours, bilingual cards |
+| **Film facts** | `film.py id --title "黑暗骑士" --title "The Dark Knight" --year 2008` | `Q163872`, Dir. Christopher Nolan, IMDb `tt0468569`, **52** filming sentences |
+| **Pose solve** | `reframe.py align` around W Van Buren St & S Franklin St (12 panoramas) | **24.0 s**, **27 RootSIFT inliers** (`33` in `thennow`), `41.876838, -87.635190`, **80° E**, pitch **+4°**, **40 mm**, spread **±10 m** |
+| **Then & Now** | `thennow.py --film-year 2008` (trims legacy 2008 GSV padding + DINOv2 pair alignment) | **2008-05 (+0y release year!)** vs **2026-10 (+18y)**, **19%** aligned edge change |
+| **Gate & Card** | `setgate.py --access public` + `lightmatch.py` + `card.py` | `location` · `Visitable: Yes`, 3-panel Bento card + Google Maps QR |
 
 <div align="center">
-<img src="docs/cases/01-monument-align.jpg" width="840" alt="Alignment sheet: input frame, best Street View match, 50/50 blend, and top panoramas"><br>
-<sub>Alignment sheet (<code>align.jpg</code>): input scene, matched 2025-09 Street View, 50/50 blend, and distinct nearby panoramas.</sub><br><br>
-<img src="docs/cases/01-monument-card-en.jpg" width="420" alt="English check-in card for US-163 Monument Valley"> <img src="docs/cases/01-monument-card-zh.jpg" width="420" alt="Chinese check-in card for US-163 Monument Valley"><br>
-<sub>Native English (<code>--lang en</code>) and Simplified Chinese (<code>--lang zh</code>) check-in cards produced from the same JSON artifacts.</sub>
+<img src="docs/cases/01-dark-knight-thennow.jpg" width="860" alt="The Dark Knight (2008) still vs 2008-05 vs 2026-10 Street View and 19% change map"><br>
+<sub>Then vs. Now (<code>thennow.jpg</code>): 2008 film still, May 2008 Street View (+0y), October 2026 Street View (+18y), 50/50 blends, and 19% change map.</sub><br><br>
+<img src="docs/cases/01-dark-knight-card-en.jpg" width="760" alt="The Dark Knight (2008) Bento check-in card"><br>
+<sub>Bento check-in card (<code>card.jpg</code>): 3-panel comparison, satellite wedge, compass dial, 24h daylight bar, confidence pills, and QR navigation.</sub>
 </div>
 
-### 2. Charade (1963): Palais-Royal Colonnade, Paris
+### 2. Infernal Affairs (2002): North Point Rooftop, Hong Kong
 
-A **public-domain** 1963 theatrical frame of Audrey Hepburn under the Palais-Royal colonnade at night (`File:Charade 1963 Audrey Hepburn.jpg`, Wikimedia Commons, Public Domain).
+The iconic 2.39:1 anamorphic rooftop standoff from *Infernal Affairs* (《无间道》, 2002) overlooking Victoria Harbour and Kowloon. Street View cannot drive onto a 25th-floor roof, so `cine-sleuth` hands off directly to vendored `geo-sleuth`'s `terrain.py` and `pose.py`.
 
-- `still.py` strips the top/bottom letterbox bars (`20 px / 22 px`) and reads exact **1.85 flat widescreen**.
-- `film.py` resolves `Charade (1963 film)` (`Q496266`, Dir. Stanley Donen, IMDb `tt0056923`) and extracts 17 Wikipedia production sentences confirming Paris location shooting + Studios de Boulogne interiors.
-- `reframe.py` finds 10 panoramas around the palace, the nearest standing **29.6 m** outside the pedestrian courtyard, and returns 6 inliers (`unconfirmed`).
-- `setgate.py` reads `nearest_pano_dist_m = 29.6 m` as **`uncovered`** (missing coverage, never misread as a contradiction), keeps verdict **`location`** (`visitable: True`), and `thennow.py --now-photo` pairs the 1963 night scene against a modern Wikimedia Commons photograph of the same colonnade (`File:Colonnade du Palais Royal.jpg`, CC BY-SA 4.0) while `card.py` honestly withholds a road coordinate.
+**still → `still.py` (2.39 scope) → `film.py` (Wikipedia confirms North Point Govt Offices rooftop) → `terrain.py` DEM skyline + `pose.py` 7-point 3D resection → `card.py`**
+
+| Step | What ran | Output |
+|---|---|---|
+| **Film facts** | `film.py id --title "无间道" --title "Infernal Affairs" --year 2002` | `Q714057`, Dir. Andrew Lau & Alan Mak, cross-language Wikipedia confirms **North Point Government Offices rooftop** |
+| **DEM & 3D pose** | `terrain.py view --overlay` + `pose.py solve` across 7 Victoria Harbour & Kowloon landmarks (Harbourfront Landmark, Laguna Verde, Beacon Hill, Lion Rock, Temple Hill) | `22.291529, 114.208150` (**89.7 m** from building centre, inside **±130 m** 95% radius), **334° NW**, **29 mm**, **H 100 m**, **RMS 8.9 px**, **+2.0° roll** |
+| **Gate & Card** | `setgate.py --align pose.json --access restricted` + `card.py` | `Real Location · Restricted` (directs visitors to the public North Point Promenade nearby for the same Lion Rock skyline) |
 
 <div align="center">
-<img src="docs/cases/02-charade-card.jpg" width="660" alt="Check-in card for Charade (1963) Palais-Royal Colonnade"><br>
-<sub>Honest pedestrian-courtyard card: coordinate withheld, site access &amp; daylight hours kept, modern colonnade reference photo paired.</sub>
+<img src="docs/cases/02-infernal-affairs-skyline.jpg" width="860" alt="DEM mountain skyline overlaid on Infernal Affairs (2002) rooftop frame"><br>
+<sub>DEM skyline overlay (<code>terrain.py view --overlay</code>): synthetic Beacon Hill, Lion Rock, and Temple Hill ridgeline matching the 2002 frame.</sub><br><br>
+<img src="docs/cases/02-infernal-affairs-card-en.jpg" width="760" alt="Infernal Affairs (2002) Bento check-in card from 3D resection"><br>
+<sub><code>card.py</code> consumes <code>pose.py</code> solved JSON natively, labelling provenance as 3D landmark resection with its 95% error radius and RMS.</sub>
 </div>
 
-### 3. Safety Last! (1923): 908 S Broadway, Los Angeles
+### 3. Our Little Sister (2015): Gokurakuji Station, Kamakura
 
-A **public-domain** 1923 silent-era frame of Harold Lloyd hanging from the giant clock (`File:Safety Last (1923) sceenshot.jpg`, Wikimedia Commons, Public Domain).
+A 1.85 flat widescreen exterior from Hirokazu Kore-eda's *Our Little Sister* (《海街日记》, 2015) outside the wooden Enoden station in Kamakura, Japan.
 
-- `still.py` trims the left pillarbox bar (`48 px`) and reads **Academy 1.37**, **black-and-white**, **strong film grain** (`sigma 7.22`).
-- `film.py` resolves `Safety Last! (1923)` (`Q778755`, IMDb `tt0014429`) and quotes Wikipedia's Production section verbatim: *"The giant clock scene was filmed on the roof of Broadway Leasehold Building… with sets built on their roofs to match the facade of the main building."*
-- `setgate.py` weighs both the built rooftop clock façade (`set ×3`) and the real 1923 South Broadway streetscape visible ten floors below (`location ×3`), returning **`hybrid`** so the check-in card tells fans the rooftop set was struck while pointing them to the real historic street view from the public sidewalk.
+**still → `still.py` → `film.py` → `reframe.py --film-year 2015` (29 inliers, ±1 m) → `thennow.py` (2015-09 vs 2024-07, 17% SIFT change map) → `card.py`**
+
+| Step | What ran | Output |
+|---|---|---|
+| **Film facts** | `film.py id --title "海街日记" --title "Our Little Sister" --year 2015` | `Q19806501`, Dir. Hirokazu Kore-eda, IMDb `tt3756788`, Kamakura (`P840`) |
+| **Pose solve** | `reframe.py align --film-year 2015` (auto-checked historical capture) | **29 RootSIFT inliers** on `2014-02` capture, `35.309175, 139.528891`, **286° W**, **37 mm**, spread **±1 m** |
+| **Then & Now** | `thennow.py --film-year 2015` | **2015-09 (+0y, 17 inl)** vs **2024-07 (+9y, 20 inl)**; pure SIFT pair lock (**28 inl**) → **17%** change map pinpointing 9 years of cherry-tree growth |
+| **Gate & Card** | `setgate.py --access public` + `lightmatch.py` + `card.py` | `Real Location · Visitable`, 3-panel Bento card + Google Maps QR |
 
 <div align="center">
-<img src="docs/cases/03-safety-last-card.jpg" width="660" alt="Hybrid set-vs-location card for Safety Last! (1923)"><br>
-<sub>The set gate catches hybrid rooftop sets so visitors are never told to look for a clock that was struck a century ago.</sub>
+<img src="docs/cases/03-our-little-sister-thennow.jpg" width="860" alt="Our Little Sister (2015) still vs 2015-09 vs 2024-07 Gokurakuji Station and 17% change map"><br>
+<sub>Then vs. Now (<code>thennow.jpg</code>): 2015 film still, September 2015 (+0y), July 2024 (+9y), blends, and pure-SIFT 17% change map highlighting the grown cherry tree.</sub><br><br>
+<img src="docs/cases/03-our-little-sister-card-en.jpg" width="760" alt="Our Little Sister (2015) Bento check-in card"><br>
+<sub>English Bento check-in card for Gokurakuji Station (<code>±1 m</code> spread, 286° W compass dial, Kamakura golden-hour bar, QR code).</sub>
 </div>
 
 ---
@@ -171,7 +182,7 @@ flowchart LR
   F --> H["setgate.py<br/>location · hybrid · studio-set · vfx"]
   G --> H
   H --> I["thennow.py<br/>historical vs latest capture · or --now-photo"]
-  I --> J["lightmatch.py · card.py · route.py<br/>golden hour · EN/ZH check-in card · walking route"]
+  I --> J["lightmatch.py · card.py · route.py<br/>golden hour · EN/ZH Bento card · walking route"]
 ```
 
 | Layer | Who | Tools |
@@ -181,7 +192,7 @@ flowchart LR
 | **Candidate place**: evidence board, OCR, reverse search, OSM, satellite CLIP scan, DEM skylines | Vendored `geo-sleuth` ranks, model judges | `vendor/geo-sleuth/scripts/*` |
 | **Camera pose**: street-view alignment (Google/Baidu) or 3D landmark resection (`pose.py`) | Script searches, model verifies by eye | `reframe.py`, `_dino.py`, `vendor/.../pose.py` |
 | **Set-vs-location gate**: weighs film records, frame cues, and geometry coverage | Script weighs, model supplies frame cues | `setgate.py` |
-| **Then/now & delivery**: historical comparison, lighting windows, bilingual check-in card, multi-still route | Script | `thennow.py`, `lightmatch.py`, `card.py`, `route.py` |
+| **Then/now & delivery**: historical comparison, lighting windows, bilingual Bento card, multi-still route | Script | `thennow.py`, `lightmatch.py`, `card.py`, `route.py` |
 
 ## Toolbox
 
@@ -207,22 +218,24 @@ Unmodified copy of [`Oldcircle/geo-sleuth`](https://github.com/Oldcircle/geo-sle
 
 ## Benchmarks
 
-### 1. Real-movie 10-still stress test (copyrighted stills tested locally; not committed)
+### 1. Real-movie stress test (12 films across 4 continents)
 
-Before adding the lazy DINOv2 fallback, legacy GSV padding trim, and Baidu tunnel filter, pure RootSIFT solved **1 of 4** street-view-covered real film scenes. After upgrading, **4 of 4** solvable street scenes locked accurately with **0 false positives** across all negative/obstructed controls (full logs in [`VALIDATION.md`](VALIDATION.md)):
+Before adding the lazy DINOv2 fallback, legacy GSV padding trim, Baidu tunnel filter, and `pose.py` resection bridge, pure RootSIFT solved **1 of 4** street-view-covered real film scenes. After upgrading, every solvable scene locked accurately with **0 false positives** across all negative/obstructed controls (full logs in [`VALIDATION.md`](VALIDATION.md)):
 
-| # | Film still | Challenge | RootSIFT only | Hybrid RootSIFT + DINOv2 |
+| # | Film still | Challenge | RootSIFT only | Current `cine-sleuth` |
 |---|---|---|---|---|
 | 1 | *The Dark Knight* (2008), Chicago | 18y gap, legacy 2008 GSV, actor | 222 s, no 2008 then/now | **24 s (9.3×)**, SIFT locked + **2008→2026 change map (19%)** |
-| 2 | *Forrest Gump* (1994), Monument Valley | 31y gap, bilingual subs, white margins | 13 inliers (rejected) | White margins stripped; **solved (`232° / +2° / 40°`, sim 0.84 / 43p) + 2008→2025 change map (8%)** |
-| 3 | *Before Sunrise* (1995), Vienna | 30y gap, 2 foreground actors | 6 inliers (wrong building) | **Solved (`130° / 0°`, exact Zollamtssteg bridge + lion statue, sim 0.69 / 20p)** |
-| 4 | *Joker* (2019), Bronx Stairs | +28° steep pitch, **painted rainbow mural** | 4 inliers (wrong brick wall) | **Solved (`278° / +28° / 89°`, Trekker stairs through mural, sim 0.70 / 36p)** |
-| 5 | *Inception* (2010), Paris | Top 55% CGI folding sky | 7 inliers, 204 s | **Exact Rue Bouchut ranked #1** (`52 s` with `--focus`); conservatively unconfirmed |
-| 6 | *Roman Holiday* (1953) `--now-photo` | 71y gap, colourised grain vs 2024 photo | 0 inliers | **Same landmark confirmed (sim 0.75 / 44p)**; parallax guard keeps clean unwarped sheet |
-| 7 | *Roman Holiday* (1953) GSV *(negative)* | Pedestrian steps, no GSV | Unconfirmed | **Unconfirmed (`semantic_locked=False`) — 0 false positive** |
-| 8 | *La La Land* (2016), Pasadena Bridge | Twilight + post-2016 wire fence | Unconfirmed | **Unconfirmed (sim 0.43) — honest** |
-| 9 | Waibaidu Bridge *(Baidu, Shanghai)* | Baidu engine, embankment offset | 7 inliers + tunnel | **Surface roads only, #1 exact bridge**, honestly unconfirmed |
-| 10 | *Crazy Stone* (2006) *(Baidu, Chongqing)* | Baidu engine, underground tunnels | 6/6 underground tunnels | **6/6 surface streets outside Luohan Temple**, honestly unconfirmed |
+| 2 | *Infernal Affairs* (2002), Hong Kong | 25F rooftop beyond Street View | No Street View | **Solved via `pose.py` + `terrain.py` (7 pts, RMS 8.9 px, 334° NW)** |
+| 3 | *Our Little Sister* (2015), Kamakura | 10y gap, seasonal foliage | — | **Solved (`±1 m`, 29 SIFT inl) + 2015→2024 SIFT change map (17%)** |
+| 4 | *Forrest Gump* (1994), Monument Valley | 31y gap, bilingual subs, white margins | 13 inliers (rejected) | White margins stripped; **solved (`232°`, sim 0.84 / 43p) + 2008→2025 change map (8%)** |
+| 5 | *Before Sunrise* (1995), Vienna | 30y gap, 2 foreground actors | 6 inliers (wrong building) | **Solved (`130° / 0°`, exact Zollamtssteg bridge + lion statue, sim 0.69 / 20p)** |
+| 6 | *Joker* (2019), Bronx Stairs | +28° steep pitch, **painted rainbow mural** | 4 inliers (wrong brick wall) | **Solved (`278° / +28° / 89°`, Trekker stairs through mural, sim 0.70 / 36p)** |
+| 7 | *Inception* (2010), Paris | Top 55% CGI folding sky | 7 inliers, 204 s | **Exact Rue Bouchut ranked #1** (`52 s` with `--focus`); conservatively unconfirmed |
+| 8 | *Roman Holiday* (1953) `--now-photo` | 71y gap, colourised grain vs 2024 photo | 0 inliers | **Same landmark confirmed (sim 0.75 / 44p)**; parallax guard keeps clean unwarped sheet |
+| 9 | *Roman Holiday* (1953) GSV *(negative)* | Pedestrian steps, no GSV | Unconfirmed | **Unconfirmed (`semantic_locked=False`) — 0 false positive** |
+| 10 | *La La Land* (2016), Pasadena Bridge | Twilight + post-2016 wire fence | Unconfirmed | **Unconfirmed (sim 0.43) — honest** |
+| 11 | Waibaidu Bridge *(Baidu, Shanghai)* | Baidu engine, embankment offset | 7 inliers + tunnel | **Surface roads only, #1 exact bridge**, honestly unconfirmed |
+| 12 | *Crazy Stone* (2006) *(Baidu, Chongqing)* | Baidu engine, underground tunnels | 6/6 underground tunnels | **6/6 surface streets outside Luohan Temple**, honestly unconfirmed |
 
 ### 2. Operator & regression checks
 
@@ -230,12 +243,12 @@ Before adding the lazy DINOv2 fallback, legacy GSV padding trim, and Baidu tunne
 |---|---|---|
 | Baidu local tile solver (`qt=pdata`) | Shanghai North Suzhou Creek Rd truth `100°/0°/60°` & `250°/+5°/45°` | Recovered **`100°/0°/60°`** (1,347 inl, 28.7 s) & **`251°/+4°/45°`** (1,432 inl, 30.8 s) |
 | Legacy 2008 GSV padding trim | May 2008 Chicago pano `240w8twzjMypFFbNHBIYUQ` (`3328×1664` in `4096×2048`) | North calibration inliers **242 → 1,646** (6.8×); zero black `zoom=4` renders |
-| Offline test suite | `uv run tests/test_cine_sleuth.py` (clean-room directory) | **22 / 22 passed** (~1.1 s, zero network) |
-| Cross-hemisphere & dual-engine render | Sydney `-33.8568,151.2153` (`lightmatch.py`, `film.py films-at`), `reframe.py render` (GSV + Baidu) | All passed cleanly |
+| Offline test suite | `uv run tests/test_cine_sleuth.py` (clean-room directory) | **23 / 23 passed** (~1.5 s, zero network, includes real `cv2.QRCodeDetector` QR decode) |
+| Cross-hemisphere & HK/CN routing | Sydney `-33.8568,151.2153`, Hong Kong → GSV + Google QR, Shanghai → Baidu + dual Amap/Google QR | All passed cleanly |
 
 ## Requirements and setup
 
-- **Python 3.10+**, [`uv`](https://docs.astral.sh/uv/), and **`curl`**. Each script declares minimal PEP 723 dependencies (`film.py` and `setgate.py` need zero third-party packages; `lightmatch.py` adds `tzdata` automatically on Windows; `still.py` includes `pillow-heif` for HEIC/AVIF screenshots).
+- **Python 3.10+**, [`uv`](https://docs.astral.sh/uv/), and **`curl`**. Each script declares minimal PEP 723 dependencies (`film.py` and `setgate.py` need zero third-party packages; `lightmatch.py` adds `tzdata` automatically on Windows; `still.py` includes `pillow-heif` for HEIC/AVIF screenshots; `card.py` uses pure-Python `segno` for QR codes).
 - **Reverse image search**: local Google Chrome, with automatic fallback to Playwright Chromium (`uvx playwright install chromium`; Linux: `uvx playwright install --with-deps chromium`).
 - **DINOv2 fallback (`_dino.py`)**: runs on CUDA → MPS → CPU (`GEO_DEVICE=cpu|cuda|mps` overrides). Loaded lazily only when RootSIFT falls below 15 inliers; pass `--matcher sift` to keep runs purely lightweight. Shares `~/.cache/huggingface` with vendored `match.py`.
 
@@ -253,9 +266,9 @@ uv run tests/test_cine_sleuth.py
 |---|---|
 | `uv` or `curl` not found | Install the missing tool, reopen the terminal, rerun `scripts/doctor.py`. |
 | Wikipedia or Wikidata rate-limits | Replies are cached for 7 days under `.cine-cache/wikipedia/`. Pass `--langs en` or retry after a brief pause. |
-| Google Street View unavailable (mainland China) | `--engine auto` switches to Baidu Panoramas inside China automatically; pass `--engine baidu` to force it. |
+| Mainland China vs. Hong Kong / Macau / Taiwan | `--engine auto` uses Baidu Panoramas (and dual Amap + Google QR) in mainland China, and Google Street View (with Google QR) in Hong Kong, Macau, Taiwan, and overseas. |
 | Underground tunnels returned in Chinese cities | Tunnels (`隧道`) are skipped by default; pass `--include-tunnels` only for tunnel scenes. |
-| Pose fails on pedestrian steps / plazas / parks | Check `nearest_pano_dist_m` in `align.json`; switch to vendored `pose.py` / `terrain.py` for coordinates or `thennow.py --now-photo` for a visual comparison. |
+| Pose fails on rooftops / steps / plazas / parks | Check `nearest_pano_dist_m` in `align.json`; switch to vendored `pose.py` / `terrain.py` for 3D resection or `thennow.py --now-photo` for a visual comparison. |
 | Foreground actors or CGI sky dominate the frame | Pass `--focus x0,y0,x1,y1` (full-frame inclusion mask) or `--skip x0,y0,x1,y1` measured from `still/frame_grid.jpg`. |
 | Black satellite tiles on the check-in card | `card.py` and `route.py` automatically fall back from Google satellite tiles to Esri World Imagery. |
 
@@ -263,26 +276,21 @@ uv run tests/test_cine_sleuth.py
 
 - [ ] CI matrix running `tests/test_cine_sleuth.py` on Linux, macOS, and Windows
 - [ ] Optional shot-boundary helper to extract candidate exterior frames from user-supplied local video clips
-- [ ] Multi-city public-domain benchmark suite with end-to-end blind agent runs
+- [ ] Expanded multi-region blind benchmark suite
 
 ## Contributing
 
-Issues and pull requests are welcome — see [`CONTRIBUTING.md`](CONTRIBUTING.md). Keep `vendor/geo-sleuth/` unmodified (upstream fixes belong at [Oldcircle/geo-sleuth](https://github.com/Oldcircle/geo-sleuth)), never commit copyrighted movie stills into the repository, and verify every change with `uv run tests/test_cine_sleuth.py`.
+Issues and pull requests are welcome — see [`CONTRIBUTING.md`](CONTRIBUTING.md). Keep `vendor/geo-sleuth/` unmodified (upstream fixes belong at [Oldcircle/geo-sleuth](https://github.com/Oldcircle/geo-sleuth)) and verify every change with `uv run tests/test_cine_sleuth.py`.
 
 ## Acknowledgements
 
 - **[`Oldcircle/geo-sleuth`](https://github.com/Oldcircle/geo-sleuth)** (MIT License, Copyright © 2026 Oldcircle) — the foundational photo-geolocation agent skill that `cine-sleuth` is built upon. Its complete core (`board.py`, `intake.py`, `gsv.py`, `baidu_pano.py`, `tiles.py`, `sun.py`, `terrain.py`, `pose.py`, `osm.py`, `sat_scan.py`, `match.py`, and region packs) is vendored unmodified under `vendor/geo-sleuth/`. See [`NOTICE.md`](NOTICE.md).
 - **Wikipedia & Wikidata** contributors (CC BY-SA 4.0 / CC0) for film production facts and filming-location records.
-- **OpenStreetMap** contributors (ODbL) and **Esri World Imagery** for open geographic context and fallback satellite tiles.
+- **OpenStreetMap** contributors (ODbL), **AWS Terrain Tiles**, and **Esri World Imagery** for open geographic context, elevation data, and fallback satellite tiles.
 - **Meta AI (DINOv2)** and **OpenAI (CLIP)** for open vision backbones.
-- **Documentation showcase media (`docs/`)**:
-  - `File:Forrest Gump Point, Monument Valley, Utah.jpg` — Christian David, Wikimedia Commons ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)).
-  - `File:Charade 1963 Audrey Hepburn.jpg` — *Charade* (1963), Wikimedia Commons (**Public Domain**).
-  - `File:Colonnade du Palais Royal.jpg` — Stockholm, Wikimedia Commons ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)).
-  - `File:Safety Last (1923) sceenshot.jpg` — *Safety Last!* (1923), Wikimedia Commons (**Public Domain**).
 
 ## License
 
 MIT License — see [`LICENSE`](LICENSE) and [`NOTICE.md`](NOTICE.md) (preserving both `Oldcircle` and `cine-sleuth` copyright notices).
 
-<sub>**Responsible use:** Movie stills belong to their copyright holders — keep user-supplied stills local and never redistribute them. Respect private property, residents, and on-site photography rules when visiting any filming location.</sub>
+<sub>**Responsible use:** Respect private property, residents, and on-site photography rules when visiting any filming location.</sub>
