@@ -68,6 +68,12 @@ def geometry_evidence(align: dict | None, contradicts: bool = False) -> dict:
     if not align:
         return {"state": "not run", "detail": "no align.json or pose.json given"}
     np_pose = _vendor.normalize_pose(align)
+    if np_pose and np_pose["source_kind"] == "site":
+        state = "disagrees" if contradicts else "site-only"
+        place = np_pose["place_name"] or "confirmed venue"
+        return {"state": state, "source_kind": "site", "radius_m": np_pose["radius_m"],
+                "place_name": np_pose["place_name"],
+                "detail": f"confirmed filming site ({place}, ±{np_pose['radius_m']:.0f} m); pixel-level camera pose not locked"}
     if np_pose and np_pose["source_kind"] == "resection":
         if contradicts:
             state = "disagrees"
@@ -147,7 +153,9 @@ def decide(film_ev: dict, cues: list[dict], geo: dict) -> dict:
             why.append("the film's own account and the frame point to a real place")
     if geo["state"] == "disagrees" and verdict in ("location", "unknown"):
         why.append("visual check against today's street view contradicts the claimed spot")
-    if geo["state"] == "uncovered":
+    if geo["state"] == "site-only":
+        why.append("filming venue is pinned at site level without pixel-level camera lock (e.g. rebuilt or off-road)")
+    elif geo["state"] == "uncovered":
         why.append("no street-view panorama covers the camera position, so geometry neither confirms nor denies")
     elif geo["state"] == "unmatched":
         why.append("automatic SIFT did not lock onto a nearby panorama (<15 inliers); confirm by eye or modern photos")

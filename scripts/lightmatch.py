@@ -5,8 +5,8 @@
 # ///
 """When does the light at this spot match the still?
 
-  lightmatch.py --pose align.json [--sun-rel 35] [--elev 15:45] [--tz Europe/Rome] --out light.json
-  lightmatch.py --at LAT,LON --heading 120 [--sun-rel 35] [--elev 15:45] [--tz Europe/Rome] --out light.json
+  lightmatch.py --pose align.json|pose.json|site.json [--sun-rel 35] [--elev 15:45] [--tz Europe/Rome] --out light.json
+  lightmatch.py --at LAT,LON [--heading 120] [--sun-rel 35] [--elev 15:45] [--tz Europe/Rome] --out light.json
 
 --sun-rel is where the sun stood relative to the camera's heading, in degrees clockwise (the sun to the
 right of the frame centre is positive). Read it off the still: the bearing of the shadows or which wall
@@ -38,7 +38,7 @@ def tz_for(lon: float, given: str | None) -> tuple[timezone | ZoneInfo, str]:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--pose", type=Path, help="align.json from reframe.py (supplies --at and --heading)")
+    ap.add_argument("--pose", type=Path, help="align.json, pose.json, or site.json (supplies --at and optional --heading)")
     ap.add_argument("--at", help="lat,lon (overrides --pose)")
     ap.add_argument("--heading", type=float, help="camera heading in degrees (overrides --pose)")
     ap.add_argument("--sun-rel", type=float, help="sun bearing relative to the heading, degrees clockwise")
@@ -60,12 +60,14 @@ def main() -> None:
         lat, lon = _vendor.parse_latlon(args.at)
     if args.heading is not None:
         heading = args.heading
-    if lat is None or lon is None or heading is None:
-        ap.error("provide --pose align.json, or both --at LAT,LON and --heading DEG")
+    if lat is None or lon is None:
+        ap.error("provide --pose align.json|pose.json|site.json, or --at LAT,LON")
+    if args.sun_rel is not None and heading is None:
+        ap.error("--sun-rel requires --heading (or a pose with a heading)")
 
     tz, tz_name = tz_for(lon, args.tz)
     lo, hi = (float(x) for x in args.elev.split(":"))
-    target = (heading + args.sun_rel) % 360.0 if args.sun_rel is not None else None
+    target = (heading + args.sun_rel) % 360.0 if (args.sun_rel is not None and heading is not None) else None
     days = []
     day = datetime(args.year, 1, 1, tzinfo=tz)
     while day.year == args.year:
@@ -93,7 +95,7 @@ def main() -> None:
         days.append(entry)
         day += timedelta(days=args.step_days)
 
-    out = {"at": [round(lat, 6), round(lon, 6)], "heading": round(heading, 1), "sun_rel": args.sun_rel,
+    out = {"at": [round(lat, 6), round(lon, 6)], "heading": (round(heading, 1) if heading is not None else None), "sun_rel": args.sun_rel,
            "elev_range": [lo, hi], "tz": tz_name, "year": args.year, "days": days}
     matches = [d for d in days if "match" in d]
     out["matching_days"] = len(matches)

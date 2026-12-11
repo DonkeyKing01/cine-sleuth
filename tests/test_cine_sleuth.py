@@ -399,6 +399,159 @@ def test_film_wikidata_mul_english_label():
     assert film.label_of(ent, ("en", "mul", *film.LABELS)) == "Christopher Nolan"
 
 
+def test_site_pin_with_look_toward_and_normalize(tmp_path: Path):
+    site_file = tmp_path / "site.json"
+    subprocess.run(
+        [sys.executable, str(SCRIPTS / "site.py"), "pin",
+         "--at", "24.96678,121.92252", "--name", "大里车站临海月台",
+         "--address", "台湾宜兰县头城镇滨海路六段 326 号",
+         "--radius", "60", "--look-toward", "24.96550,121.92800",
+         "--source", "OSM 坐标 + 台铁实址",
+         "--reason", "1989 年木栅栏已改建，且月台无街景车覆盖",
+         "--out", str(site_file)],
+        check=True, capture_output=True, text=True,
+    )
+    raw = json.loads(site_file.read_text(encoding="utf-8"))
+    np_site = _vendor.normalize_pose(raw)
+    assert np_site is not None
+    assert np_site["source_kind"] == "site" and np_site["precision_level"] == "site"
+    assert np_site["verified"] is True
+    assert 95.0 <= np_site["heading"] <= 120.0   # ESE toward Pacific coastline
+    assert np_site["radius_m"] == 60.0
+    # Load scripts/site.py directly (avoid stdlib site module name collision)
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("cine_site", SCRIPTS / "site.py")
+    cine_site = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cine_site)
+    qs = cine_site._nominatim_queries("大里車站", "宜蘭")
+    assert any("station" in q and "大里" in q for q in qs)
+
+
+def test_lightmatch_heading_optional_for_site(tmp_path: Path):
+    site_file = tmp_path / "site.json"
+    site_file.write_text(json.dumps({
+        "source_kind": "site", "verified": True, "lat": 24.96678, "lon": 121.92252,
+        "radius_m": 60.0, "heading": None, "place_name": "Dali Station",
+    }), encoding="utf-8")
+    lt_file = tmp_path / "light.json"
+    subprocess.run(
+        [sys.executable, str(SCRIPTS / "lightmatch.py"), "--pose", str(site_file),
+         "--tz", "Asia/Taipei", "--step-days", "30", "--out", str(lt_file)],
+        check=True, capture_output=True, text=True,
+    )
+    lt = json.loads(lt_file.read_text(encoding="utf-8"))
+    assert lt["heading"] is None and len(lt["days"]) >= 12 and lt["days"][0]["sunrise"]
+
+    # --sun-rel without heading must still fail clearly
+    bad = subprocess.run(
+        [sys.executable, str(SCRIPTS / "lightmatch.py"), "--pose", str(site_file),
+         "--sun-rel", "30", "--out", str(tmp_path / "bad.json")],
+        capture_output=True, text=True,
+    )
+    assert bad.returncode != 0
+
+
+def test_setgate_site_neutral_no_circular_boost():
+    site_raw = {"source_kind": "site", "verified": True, "lat": 24.96678, "lon": 121.92252,
+                "radius_m": 60.0, "place_name": "大里车站临海月台"}
+    ge = setgate.geometry_evidence(site_raw)
+    assert ge["state"] == "site-only"
+    # Neutral: neither boosts score_loc nor adds unmatched penalty to score_set
+    d = setgate.decide({"set": [], "location": [], "vfx": []}, [], ge)
+    assert d["scores"] == {"set": 0, "location": 0, "vfx": 0}
+
+
+def test_thennow_rejects_site_pose_with_guidance(tmp_path: Path):
+    still_p = tmp_path / "still.jpg"
+    Image.new("RGB", (320, 240), (90, 110, 120)).save(still_p)
+    site_p = tmp_path / "site.json"
+    site_p.write_text(json.dumps({"source_kind": "site", "verified": True, "lat": 24.96678, "lon": 121.92252}),
+                      encoding="utf-8")
+    r = subprocess.run(
+        [sys.executable, str(SCRIPTS / "thennow.py"), str(still_p), "--pose", str(site_p),
+         "--out", str(tmp_path / "tn.json")],
+        capture_output=True, text=True,
+    )
+    assert r.returncode != 0 and "--now-photo" in (r.stderr + r.stdout)
+
+
+def test_card_site_level_renders_qr_and_respects_set_gate(tmp_path: Path):
+    still_p = tmp_path / "frame.jpg"
+    Image.new("RGB", (640, 480), (70, 105, 118)).save(still_p)
+    still_json = tmp_path / "still.json"
+    still_json.write_text(json.dumps({
+        "aspect": 1.33, "format": {"format": "Academy 1.37"},
+        "colour": {"mean_saturation": 0.24}, "grain": {"sigma": 0.6},
+        "files": {"frame": str(still_p)},
+    }), encoding="utf-8")
+    align_json = tmp_path / "align.json"
+    align_json.write_text(json.dumps({
+        "best": {"lat": 24.966, "lon": 121.922, "heading": 90.0, "hfov": 50.0, "inliers": 3},
+        "search": {"panoramas": 4},
+    }), encoding="utf-8")
+    Image.new("RGB", (640, 480), (200, 30, 30)).save(tmp_path / "align_best_view.jpg")
+    site_json = tmp_path / "site.json"
+    site_json.write_text(json.dumps({
+        "source_kind": "site", "verified": True, "lat": 24.96678, "lon": 121.92252,
+        "radius_m": 60.0, "heading": None, "place_name": "大里车站临海月台",
+        "evidence_source": "OSM 坐标 + 台铁实址",
+        "why_site_only": "木栅栏已改建且月台无街景覆盖",
+    }), encoding="utf-8")
+    gate_loc = tmp_path / "gate_loc.json"
+    gate_loc.write_text(json.dumps({"verdict": "location", "access": "public", "visitable": True,
+                                    "visitable_status": "yes", "scores": {"location": 7, "set": 0, "vfx": 0}}),
+                        encoding="utf-8")
+    lt_file = tmp_path / "light.json"
+    subprocess.run([sys.executable, str(SCRIPTS / "lightmatch.py"), "--pose", str(site_json),
+                    "--tz", "Asia/Taipei", "--step-days", "30", "--out", str(lt_file)],
+                   check=True, capture_output=True)
+
+    out_ok = tmp_path / "site_card.png"
+    r1 = subprocess.run(
+        [sys.executable, str(SCRIPTS / "card.py"), "--title", "悲情城市", "--scene", "宜兰大里车站 · 临海月台",
+         "--still", str(still_json), "--pose", str(align_json), "--site", str(site_json),
+         "--light", str(lt_file), "--setgate", str(gate_loc),
+         "--proxy", "http://127.0.0.1:1", "--out", str(out_ok)],
+        check=True, capture_output=True, text=True,
+    )
+    assert "coords (site ±60m): 24.966780, 121.922520" in r1.stdout
+    assert "位置: 中（场址）" in r1.stdout and "机位角度: 待微调" in r1.stdout
+    im_ok = Image.open(out_ok)
+    assert im_ok.format == "PNG"
+    decoded, _, _ = cv2.QRCodeDetector().detectAndDecode(np.asarray(im_ok))
+    assert "24.966780,121.922520" in decoded
+
+    gate_set = tmp_path / "gate_set.json"
+    gate_set.write_text(json.dumps({"verdict": "studio-set", "access": "unknown", "visitable": False,
+                                    "visitable_status": "no", "scores": {"location": 0, "set": 6, "vfx": 0}}),
+                        encoding="utf-8")
+    out_blk = tmp_path / "set_card.png"
+    r2 = subprocess.run(
+        [sys.executable, str(SCRIPTS / "card.py"), "--title", "棚拍测试",
+         "--still", str(still_json), "--site", str(site_json), "--setgate", str(gate_set),
+         "--proxy", "http://127.0.0.1:1", "--out", str(out_blk)],
+        check=True, capture_output=True, text=True,
+    )
+    assert "coords: withheld" in r2.stdout
+
+
+def test_route_handles_site_stop_without_heading(tmp_path: Path):
+    p1 = tmp_path / "a.align.json"
+    p1.write_text(json.dumps({"best": {"lat": 24.9660, "lon": 121.9220, "heading": 90.0, "hfov": 50.0, "inliers": 30}}),
+                  encoding="utf-8")
+    p2 = tmp_path / "b.site.json"
+    p2.write_text(json.dumps({"source_kind": "site", "verified": True, "lat": 24.9670, "lon": 121.9230, "heading": None}),
+                  encoding="utf-8")
+    out_r = tmp_path / "route.json"
+    subprocess.run(
+        [sys.executable, str(SCRIPTS / "route.py"), "--poses", str(p1), str(p2),
+         "--names", "Station Road,Seaside Platform", "--out", str(out_r)],
+        check=True, capture_output=True, text=True,
+    )
+    rt = json.loads(out_r.read_text(encoding="utf-8"))
+    assert len(rt["stops"]) == 2 and rt["stops"][1]["source_kind"] == "site" and rt["stops"][1]["heading"] is None
+
+
 def test_is_mainland_china_excludes_hk_macau_taiwan():
     assert _vendor.is_mainland_china(31.2438, 121.4744) is True   # Shanghai
     assert _vendor.is_mainland_china(29.5626, 106.5778) is True   # Chongqing

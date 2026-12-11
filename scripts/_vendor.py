@@ -157,14 +157,50 @@ def resolve_file(path_str: str | None, base_dir: Path | None = None) -> Path | N
 
 
 def normalize_pose(raw: dict | None) -> dict | None:
-    """Unify reframe.py align.json and vendored geo-sleuth pose.py solve JSON into one pose view.
+    """Unify reframe.py align.json, vendored pose.py solve JSON, and site.py site.json into one view.
 
-    Returns None when raw is None or holds no coordinate. Preserves clear provenance via source_kind:
+    Returns None when raw is None or holds no coordinate. Preserves clear provenance via source_kind
+    and precision_level ('camera' vs 'site'):
       - 'street-view': from reframe.py (car position proxy, inliers / semantic_locked)
       - 'resection':   from vendor/geo-sleuth/scripts/pose.py (3D control-point resection, radius_m, rms_px)
+      - 'site':        from site.py pin (confirmed filming venue when pixel-level pose cannot lock)
     """
     if not raw or not isinstance(raw, dict):
         return None
+    if raw.get("source_kind") == "site" and raw.get("lat") is not None and raw.get("lon") is not None:
+        lat, lon = float(raw["lat"]), float(raw["lon"])
+        hd = float(raw["heading"]) % 360.0 if raw.get("heading") is not None else None
+        hfov = float(raw.get("hfov") or 65.0)
+        rad = float(raw.get("radius_m") if raw.get("radius_m") is not None else 80.0)
+        ok_ll = (-90.0 <= lat <= 90.0) and (-180.0 <= lon <= 180.0)
+        return {
+            "source_kind": "site",
+            "precision_level": "site",
+            "verified": bool(raw.get("verified", True) and ok_ll),
+            "lat": lat,
+            "lon": lon,
+            "heading": hd,
+            "heading_approx": bool(raw.get("heading_approx", hd is not None)),
+            "pitch": None,
+            "hfov": hfov,
+            "equiv_focal_mm": None,
+            "roll": 0.0,
+            "zoom": 1.0,
+            "radius_m": rad,
+            "spread_m": rad,
+            "inliers": 0,
+            "semantic_locked": False,
+            "confidence_basis": "site-confirmed",
+            "place_name": str(raw.get("place_name") or ""),
+            "address": str(raw.get("address") or ""),
+            "evidence_source": str(raw.get("evidence_source") or ""),
+            "why_site_only": str(raw.get("why_site_only") or ""),
+            "engine": "site.py",
+            "engine_label": str(raw.get("evidence_source") or "Confirmed filming site"),
+            "date": "",
+            "still": None,
+            "raw": raw,
+        }
     if "best" in raw and isinstance(raw["best"], dict):
         b = raw["best"]
         inl = int(b.get("inliers", 0))
@@ -175,6 +211,7 @@ def normalize_pose(raw: dict | None) -> dict | None:
         hfov = float(b.get("hfov") or 50.0)
         return {
             "source_kind": "street-view",
+            "precision_level": "camera",
             "verified": bool(has_ll and (inl >= 15 or sem)),
             "lat": float(b["lat"]) if has_ll else 0.0,
             "lon": float(b["lon"]) if has_ll else 0.0,
@@ -206,6 +243,7 @@ def normalize_pose(raw: dict | None) -> dict | None:
         rad = float(raw.get("radius_m") if raw.get("radius_m") is not None else 0.0)
         return {
             "source_kind": "resection",
+            "precision_level": "camera",
             "verified": bool(pts >= 4 and rms <= 25.0 and dof >= 1),
             "lat": lat,
             "lon": lon,

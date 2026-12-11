@@ -19,14 +19,14 @@ Every claim points at a command that ran and a file it produced. The film's own 
 | Film facts: title, year, director, where the production says it shot | **Script** | `film.py` |
 | Frame reading: format, colour, subtitles, watermarks, what is in the picture | **Script measures, you read** | `still.py` |
 | Place: which city, which street, which building | **Vendored geo-sleuth** (scripts rank, you judge) | `vendor/geo-sleuth/scripts/*` |
-| Camera pose: position, heading, pitch, field of view | **Script searches, you confirm** | `reframe.py` |
+| Camera pose / confirmed site (3-tier ladder) | **Script searches, you confirm** | `reframe.py`, `vendor/.../pose.py`, `site.py` |
 | Real place or set? | **Script weighs, you decide** | `setgate.py` |
 | Then and now | **Script** | `thennow.py` |
 | Card, light, route | **Script** | `card.py` `lightmatch.py` `route.py` |
 
 ## Hard rules
 
-1. **No coordinate without a command.** A position, a heading, a radius appear in the answer only if a script in this session produced them. Otherwise write "unverified".
+1. **No coordinate without a command.** A position, a heading, or a radius appears in the answer only if a script in this session produced it (`reframe.py`, `pose.py`, or `site.py` backed by `resolve` / `osm.py` / `poi.py` / Wikidata). Always state the precision tier (`camera-level` vs `site-level`).
 2. **A still is not a photograph of a place.** Sets, backlots, matte paintings, rear projection and digital extensions are normal in film. Run the gate (step 6) before promising a visit; a set can be interesting to visit, but the card has to say it is a set.
 3. **The film's account is a lead.** "Filmed in Bangkok" does not make a Bangkok street the place in the frame. The frame's own geometry decides.
 4. **"Now" is a capture date, not today.** Every street-view image or reference photo carries its capture date; put it next to the claim. The "then" image is the capture closest to the filming year, and the gap in years is printed.
@@ -111,11 +111,18 @@ checks historical captures closest to the filming year.
   CGI sky or around large foreground actors) without shifting the optical centre; `--skip` excludes boxes.
 - `--heading 120 --spread 40` narrows the arc; `--fov 20,35,50` guides the telephoto fallback; Baidu skips
   underground tunnels (`隧道`) by default unless `--include-tunnels` is passed.
-- **When street view does not cover the camera** (steps, parks, waterfronts, mountain overlooks): use the
-  vendored `geo-sleuth` geometric solvers (`board.py`, `pose.py solve` with ≥4 3D control points, or
-  `terrain.py fit` for mountain skylines). `setgate.py`, `lightmatch.py`, `card.py`, and `route.py` accept
-  `pose.py`'s solved JSON directly alongside `align.json` and label its provenance and 95% error radius.
-- Outputs: `align.json`, `align.jpg` (still, best view, 50/50 blend, and top distinct panoramas), and
+- **Tier 2 — When street view does not cover the camera** (rooftops, steps, parks, waterfronts, overlooks with visible skyline or landmarks): use the vendored `geo-sleuth` geometric solvers (`board.py`, `pose.py solve` with ≥4 3D control points, or `terrain.py fit` for mountain skylines). `setgate.py`, `lightmatch.py`, `card.py`, and `route.py` accept `pose.py`'s solved JSON directly alongside `align.json` and label its provenance and 95% error radius.
+- **Tier 3 — Confirmed Filming Site (MANDATORY fallback when Tier 1 & Tier 2 cannot pixel-lock a confirmed real location):**
+  Always attempt Tier 1 (and Tier 2 when distant skyline/landmarks exist) first — never jump straight to Tier 3 on a solvable street scene. When a confirmed real filming venue still cannot lock pixel geometry (e.g., renovated or demolished scenery such as a 1989 wooden station fence replaced before 2003, off-road railway platforms/parks/interiors with no street view, or a tight character portrait against ocean/foliage), **never deliver an empty "coordinates withheld" card**. Complete Tier 3 instead:
+  ```bash
+  uv run ${CLAUDE_SKILL_DIR}/scripts/site.py resolve "<venue name>" [--country tw|hk|jp|us|cn] --out cands.json
+  # Verify the exact sub-site (platform, courtyard, shoreline) on satellite imagery via vendor/geo-sleuth/scripts/tiles.py
+  uv run ${CLAUDE_SKILL_DIR}/scripts/site.py pin --at <lat,lon> --name "<venue>" --address "<address>" \
+      --radius 60 [--look-toward <coast_or_landmark_lat,lon>] \
+      --source "<provenance>" --reason "<why pixel lock failed>" --out site.json
+  ```
+  Then search for a modern reference photo of the venue (`thennow.py --now-photo` or `card.py --now-photo`), compute daylight/golden-hour windows with `lightmatch.py --pose site.json`, and pass `--site site.json` to `card.py`. The card delivers the confirmed satellite pin, venue radius ring, daylight bar, and scannable map QR code while transparently labelling precision as `Medium (Site)` / `中（场址）`.
+- Outputs (Tier 1): `align.json`, `align.jpg` (still, best view, 50/50 blend, and top distinct panoramas), and
   `align_best_view.jpg`.
 
 ### 5. Confirm with your own eyes
@@ -161,19 +168,21 @@ than drawn over unaligned frames. Read `references/then-now.md` for what to writ
 ### 8. Light, card, route
 
 ```bash
-uv run ${CLAUDE_SKILL_DIR}/scripts/lightmatch.py --pose align.json [--sun-rel <deg>] [--elev 20:50] [--tz <IANA tz>] --out light.json
-uv run ${CLAUDE_SKILL_DIR}/scripts/card.py --film film.json --still still/still.json --pose align.json \
-    --thennow thennow.json --light light.json --setgate setgate.json --notes notes.md --scene "<scene>" --out card.png
-uv run ${CLAUDE_SKILL_DIR}/scripts/route.py --poses a.align.json b.align.json --out route.json --map route.jpg
+uv run ${CLAUDE_SKILL_DIR}/scripts/lightmatch.py --pose align.json|pose.json|site.json [--sun-rel <deg>] [--elev 20:50] [--tz <IANA tz>] --out light.json
+uv run ${CLAUDE_SKILL_DIR}/scripts/card.py --film film.json --still still/still.json [--pose align.json] [--site site.json] \
+    [--thennow thennow.json] [--now-photo today.jpg] --light light.json --setgate setgate.json --notes notes.md --scene "<scene>" --out card.png
+uv run ${CLAUDE_SKILL_DIR}/scripts/route.py --poses a.align.json b.site.json --out route.json --map route.jpg
 ```
 
 `notes.md` is yours: what changed since the filming, how to get there, where to stand, what is private or
-unsafe, and what a visitor will actually see. `card.py` supports `--lang auto|en|zh`, accepts either
-`reframe.py`'s `align.json` or `vendor/geo-sleuth/scripts/pose.py`'s solved JSON, grows dynamically (never
-clips), shows a 3-panel strip (`still | then | now`) when `then_view.jpg` aligns, falls back to Esri World
-Imagery when Google satellite tiles throttle, renders a compass/FOV dial, 24h daylight bar, confidence
-pills and scannable map QR code (dual Amap + Google Maps inside mainland China; Google Maps outside
-China), and refuses to print coordinates or QR codes when the pose is unverified or the gate says set.
+unsafe, and what a visitor will actually see. `card.py` supports `--lang auto|en|zh`, accepts all three
+precision tiers (`reframe.py` `align.json`, `vendor/geo-sleuth/scripts/pose.py` solved JSON, or `site.py`
+`site.json` via `--site`/`--pose`), grows dynamically (never clips), shows a 3-panel strip (`still | then | now`)
+when `then_view.jpg` aligns or a 2-panel comparison with `--now-photo`, falls back to Esri World Imagery when
+Google satellite tiles throttle, renders a compass/FOV dial (or site-precision radar), 24h daylight bar,
+confidence pills and scannable map QR code (dual Amap + Google Maps inside mainland China; Google Maps outside
+China), and withholds visitable coordinates and QR codes only when the gate says `studio-set`/`vfx` or when
+neither a verified camera pose nor a confirmed filming site exists.
 
 ## Output
 
@@ -189,8 +198,8 @@ China), and refuses to print coordinates or QR codes when the pose is unverified
 |---|---|---|---|
 | Film | Title confirmed by reverse search and by the article; year matches | Title from one source, year plausible | A guess |
 | Place (city / area) | Two independent constraints agree | The film's account plus one frame clue | The film's account alone |
-| Camera position | ≥30 inliers, best over median ≥10, spread ≤15 m, and three invariant features confirmed by eye | 15–29 inliers, or the features are thin | Below 15, or unconfirmed |
-| Angle | Position high, zoom within 0.9–1.1, roll under 5° | Position medium | Position low |
+| Position | Camera-level: ≥30 inliers, best/median ≥10, spread ≤15 m, and 3 features confirmed by eye (or 3D RMS ≤8 px, radius ≤25 m) | Camera-level 15–29 inliers / DINOv2 / 3D verified; or **Site-level** confirmed real venue (`site.py`) with satellite check | Unverified guess or unlocated |
+| Angle | Camera-level position high, zoom 0.9–1.1, roll <5° | Camera-level medium; or geographic approximate bearing (`--look-toward`) | On-site adjustment needed or unconfirmed |
 | Then/now | Both captures show the still's view (≥15 inliers) | One capture does | Neither does |
 | Visitable | Public spot, gate says location | Restricted access, or hybrid | Set, effects, or private |
 
@@ -199,8 +208,7 @@ China), and refuses to print coordinates or QR codes when the pose is unverified
 - Reverse search counts as one call. If three different routes find nothing, go back to reading the frame.
 - Search the pose with the machine: look at the top rows and `align.jpg`, not at every candidate.
 - A place that fails twice is a reason to change the candidate, not to keep scanning the same spot.
-- Stop when the gate says set or effects, when the frame has no usable geometry (interior, close-up, night,
-  heavy effects), or when no remaining action would separate the candidates. Then say what is known.
+- Stop searching for a camera pose when the gate says `studio-set` or `vfx`, or when no remaining action would separate candidates. When the real filming venue IS confirmed yet the frame has no lockable street-view/skyline geometry (renovated scenery, railway platform, interior of a real landmark, close-up against sea/trees), **do not stop at an empty withheld card** — complete Tier 3 (`site.py` + `lightmatch.py` + modern reference photo if available + `card.py --site`) so the fan receives actionable venue coordinates, satellite map, golden hour, and QR navigation.
 
 ## Runtime
 
@@ -220,6 +228,7 @@ China), and refuses to print coordinates or QR codes when the pose is unverified
 | `scripts/film.py` | film identification, cross-language production facts, films-shot-here |
 | `scripts/reframe.py` | camera pose by local panorama tile alignment (Google or Baidu) |
 | `scripts/_dino.py` | lazy-loaded DINOv2 semantic + dense-patch fallback matcher |
+| `scripts/site.py` | Tier-3 confirmed filming-site geocoder (`resolve`) and pinner (`pin`) |
 | `scripts/setgate.py` | real place vs set vs effects |
 | `scripts/thennow.py` | then/now at the solved pose or against a reference photo |
 | `scripts/lightmatch.py` | dates and times that reproduce the light |

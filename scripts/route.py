@@ -97,7 +97,8 @@ def main() -> None:
         proxy_args = ["--proxy", args.proxy] if args.proxy else []
         sectors = []
         for s in order:
-            sectors += ["--sector", f"{s['lat']},{s['lon']},{s['heading']:.1f},{s['hfov']:.1f},{sector_m}"]
+            if s.get("heading") is not None:
+                sectors += ["--sector", f"{s['lat']},{s['lon']},{s['heading']:.1f},{s['hfov']:.1f},{sector_m}"]
         mapped = False
         for src in ("google", "esri"):
             raw = work / f"route_raw_{src}.jpg"

@@ -38,11 +38,14 @@ uv run "$S/thennow.py" "$STILL" --pose "$CASE/align.json" --film-year "$YEAR" --
 
 echo "== light"
 LIGHT=("$S/lightmatch.py" --out "$CASE/light.json")
-INL="$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["best"]["inliers"])' "$CASE/align.json" 2>/dev/null || echo 0)"
-if [ "$INL" -ge 15 ] 2>/dev/null; then
+POSE_OK="$(python3 -c 'import json,sys; b=json.load(open(sys.argv[1])).get("best",{}); print(1 if b.get("inliers",0)>=15 or b.get("semantic_locked") else 0)' "$CASE/align.json" 2>/dev/null || echo 0)"
+if [ "$POSE_OK" = "1" ]; then
   LIGHT+=(--pose "$CASE/align.json")
+elif [ -f "$CASE/site.json" ]; then
+  LIGHT+=(--pose "$CASE/site.json")
 else
-  LIGHT+=(--at "$AT" --heading "${HEADING:-0}")
+  LIGHT+=(--at "$AT")
+  [ -n "$HEADING" ] && LIGHT+=(--heading "$HEADING")
 fi
 SUNREL="$(cat "$CASE/sun_rel.txt" 2>/dev/null || echo)"
 [ -n "$SUNREL" ] && LIGHT+=(--sun-rel "$SUNREL")
@@ -55,6 +58,7 @@ uv run "${LIGHT[@]}" || true
 echo "== card"
 CARD=("$S/card.py" --film "$CASE/film.json" --still "$CASE/still/still.json" --pose "$CASE/align.json"
       --light "$CASE/light.json" --setgate "$CASE/setgate.json" --out "$CASE/card.png")
+[ -f "$CASE/site.json" ] && CARD+=(--site "$CASE/site.json")
 if [ -f "$CASE/thennow.json" ] && python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if not d.get("error") else 1)' "$CASE/thennow.json" 2>/dev/null; then
   CARD+=(--thennow "$CASE/thennow.json")
 fi

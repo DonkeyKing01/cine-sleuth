@@ -42,7 +42,7 @@ Install the `cine-sleuth` folder into your agent's skills directory (see [Instal
 
 ```bash
 uv run scripts/doctor.py --network     # check tools, browser, Wikipedia, Wikidata, GSV, Baidu & Esri
-uv run tests/test_cine_sleuth.py       # 24 offline unit tests (zero network required)
+uv run tests/test_cine_sleuth.py       # 30 offline unit tests (zero network required)
 ```
 
 Then ask your agent:
@@ -178,9 +178,11 @@ flowchart LR
   C --> D["geo-sleuth core<br/>board.py · poi.py · osm.py · tiles.py · sat_scan.py"]
   D --> E{"Street view<br/>covers spot?"}
   E -->|Yes| F["reframe.py (+ lazy _dino.py)<br/>Google / Baidu local tiles · RootSIFT + DINOv2"]
-  E -->|No| G["pose.py / terrain.py (geo-sleuth)<br/>3D landmark resection · DEM skylines"]
+  E -->|3D skyline| G["pose.py / terrain.py (geo-sleuth)<br/>3D landmark resection · DEM skylines"]
+  E -->|Rebuilt / off-road| S["site.py<br/>confirmed venue pin · ±radius · approx. bearing"]
   F --> H["setgate.py<br/>location · hybrid · studio-set · vfx"]
   G --> H
+  S --> H
   H --> I["thennow.py<br/>historical vs latest capture · or --now-photo"]
   I --> J["lightmatch.py · card.py · route.py<br/>golden hour · EN/ZH Bento card · walking route"]
 ```
@@ -190,7 +192,7 @@ flowchart LR
 | **Frame reading**: letterbox/white margins, subtitles, watermarks, aspect ratio, grain | Script measures, model reads | `still.py` |
 | **Film facts**: title disambiguation, Wikidata IDs & P915/P840, cross-language Wikipedia filming sentences | Script | `film.py` |
 | **Candidate place**: evidence board, OCR, reverse search, OSM, satellite CLIP scan, DEM skylines | Vendored `geo-sleuth` ranks, model judges | `vendor/geo-sleuth/scripts/*` |
-| **Camera pose**: street-view alignment (Google/Baidu) or 3D landmark resection (`pose.py`) | Script searches, model verifies by eye | `reframe.py`, `_dino.py`, `vendor/.../pose.py` |
+| **Pose / Site (3-tier ladder)**: Street View (`reframe.py`), 3D resection (`pose.py`), or confirmed filming site (`site.py`) | Script resolves, model verifies by eye | `reframe.py`, `_dino.py`, `vendor/.../pose.py`, `site.py` |
 | **Set-vs-location gate**: weighs film records, frame cues, and geometry coverage | Script weighs, model supplies frame cues | `setgate.py` |
 | **Then/now & delivery**: historical comparison, lighting windows, bilingual Bento card, multi-still route | Script | `thennow.py`, `lightmatch.py`, `card.py`, `route.py` |
 
@@ -205,9 +207,10 @@ flowchart LR
 | Film ID with batch disambiguation, Wikidata P915/P840 facts, cross-language Wikipedia filming sentences, `films-at` SPARQL | `film.py` |
 | Local equirectangular tile projection (Google + Baidu with tunnel filter & legacy padding trim), RootSIFT + homography recovery + `--focus` + `--film-year` | `reframe.py` |
 | Lazy-loaded DINOv2 (`facebook/dinov2-small`) global + dense-patch RANSAC matcher for hard cross-decade/dusk/mural/snow stills | `_dino.py` |
+| Tier-3 confirmed filming-site geocoder (`resolve` via global OSM Nominatim + optional mainland 360 Maps) and pinner (`pin` with `--look-toward` bearing) | `site.py` |
 | Real location vs studio set vs VFX vs hybrid gate (`nearest_pano_dist_m` coverage separation + `visitable_status`) | `setgate.py` |
 | Historical vs latest street-view comparison + change map (with DINOv2 pair alignment) and pedestrian `--now-photo` mode | `thennow.py` |
-| Matching sun-azimuth dates, sunrise/sunset, morning & evening golden hours (accepts `align.json` or `pose.py` JSON) | `lightmatch.py` |
+| Matching sun-azimuth dates, sunrise/sunset, morning & evening golden hours (accepts `align.json`, `pose.py` JSON, or heading-optional `site.json`) | `lightmatch.py` |
 | Bento-grid EN/ZH check-in card (`--lang auto|en|zh`): 3× vector compass/FOV dial, 24h daylight bar, confidence pills, scannable QR navigation (Amap + Google in mainland China; Google outside China) | `card.py` |
 | Multi-still walking itinerary with unverified-pose filtering, adaptive satellite wedges, Google Maps & Amap links | `route.py` |
 | End-to-end runner (`tools/run_case.sh`) and seeded random-still validation harness (`tools/random_stills.py`) | `tools/` |
@@ -243,7 +246,7 @@ Before adding the lazy DINOv2 fallback, legacy GSV padding trim, Baidu tunnel fi
 |---|---|---|
 | Baidu local tile solver (`qt=pdata`) | Shanghai North Suzhou Creek Rd truth `100°/0°/60°` & `250°/+5°/45°` | Recovered **`100°/0°/60°`** (1,347 inl, 28.7 s) & **`251°/+4°/45°`** (1,432 inl, 30.8 s) |
 | Legacy 2008 GSV padding trim | May 2008 Chicago pano `240w8twzjMypFFbNHBIYUQ` (`3328×1664` in `4096×2048`) | North calibration inliers **242 → 1,646** (6.8×); zero black `zoom=4` renders |
-| Offline test suite | `uv run tests/test_cine_sleuth.py` (clean-room directory) | **24 / 24 passed** (~2 s, zero network, includes real `cv2.QRCodeDetector` QR decode) |
+| Offline test suite | `uv run tests/test_cine_sleuth.py` (clean-room directory) | **30 / 30 passed** (~2 s, zero network, includes real `cv2.QRCodeDetector` QR decode & Tier-3 site cards) |
 | Cross-hemisphere & HK/CN routing | Sydney `-33.8568,151.2153`, Hong Kong → GSV + Google QR, Shanghai → Baidu + dual Amap/Google QR | All passed cleanly |
 
 ## Requirements and setup

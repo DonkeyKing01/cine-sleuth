@@ -7,14 +7,18 @@
 anti-aliased compass & FOV telemetry dial, 24-hour daylight/golden-hour timeline, confidence pills,
 and a scannable map QR code.
 
-  card.py --film film.json --pose align.json [--still still.json] [--thennow thennow.json]
+  card.py --film film.json [--pose align.json|pose.json|site.json] [--site site.json]
+          [--still still.json] [--thennow thennow.json] [--now-photo today.jpg]
           [--light light.json] [--setgate setgate.json] [--notes notes.md]
           [--lang auto|en|zh] --out card.png
 
-Accepts either reframe.py's align.json (street-view alignment) or vendored geo-sleuth pose.py's
-solved JSON (3D control-point resection for steps, parks, waterfronts and mountain viewpoints).
-Every number on the card traces back to a command that ran; coordinates and QR navigation are
-strictly withheld when the pose is unverified or the gate calls the frame a set or effects work.
+Accepts three localization tiers:
+  1. reframe.py align.json (pixel-locked street-view camera pose)
+  2. vendor/geo-sleuth/scripts/pose.py solved JSON (3D control-point resection)
+  3. site.py site.json or --site-at LAT,LON (confirmed real filming venue when the spot was rebuilt
+     or lies off-road without pixel lock)
+Coordinates and QR navigation are withheld when the set-vs-location gate classifies the frame as a
+studio set or VFX, or when neither a verified camera pose nor a confirmed site is supplied.
 
 The still is shown small and credited; movie stills belong to their owners and the card is for the
 fan's own use.
@@ -74,6 +78,7 @@ STRINGS = {
         "director": "导演 ",
         "default_scene": "电影取景地打卡卡",
         "sec_camera": "机位与镜头参数",
+        "sec_site": "取景场址与定位精度",
         "sec_frame": "画面与片源读数",
         "sec_gate": "实景 / 棚拍证据权重",
         "sec_light": "光照与黄金时刻",
@@ -89,12 +94,17 @@ STRINGS = {
         "kpi_match": "特征内点",
         "kpi_dino": "DINOv2 对齐",
         "kpi_rms": "重投影残差",
+        "kpi_level": "定位层级",
+        "kpi_site_rad": "场址范围",
+        "kpi_bearing": "朝向参考",
+        "kpi_source": "位置依据",
         "conf_film": "影片识别",
         "conf_pos": "位置",
         "conf_angle": "机位角度",
         "conf_gate": "实景/棚拍",
         "conf_visit": "可打卡",
-        "tier": {"high": "高", "medium": "中", "low": "低", "unconfirmed": "未确认", "unsolved": "未求得"},
+        "tier": {"high": "高", "medium": "中", "low": "低", "unconfirmed": "未确认", "unsolved": "未求得",
+                 "site": "中（场址）", "approx": "概略", "onsite": "待微调"},
         "gate": {"location": "实景", "hybrid": "混合场景", "studio-set": "棚内搭景", "vfx": "特效合成", "unknown": "未定"},
         "visit": {"yes": "可打卡", "restricted": "受限可访", "unknown": "可达性待核", "no": "不可打卡"},
         "visit_short": {"yes": "是", "restricted": "受限可访", "unknown": "未核实", "no": "否"},
@@ -111,6 +121,8 @@ STRINGS = {
         "now_unmatched_cap": "附近街景（不匹配，仅参照）",
         "sat_google": "Google 卫星影像 · WGS84",
         "sat_esri": "Esri 卫星影像 · WGS84",
+        "sat_google_site": "Google 卫星影像 · WGS84 · 场址定位",
+        "sat_esri_site": "Esri 卫星影像 · WGS84 · 场址定位",
         "marker": "机位",
         "amap": "高德地图",
         "bmap": "百度地图",
@@ -132,7 +144,7 @@ STRINGS = {
         "pose_low_sv": "最佳街景位姿仅有 {inl} 个内点（门槛 15），属街景未覆盖或视角差异过大，本卡不强行给出坐标。",
         "pose_low_res": "三维控点反解未达门槛（{pts} 点，RMS {rms:.1f} px），本卡不给出坐标。",
         "pose_gate_block": "实景/棚拍闸门判定为「{v}」，非可直接复拍的地面实景，因此不给出街景机位坐标。",
-        "footer": ("本卡由 cine-sleuth 生成：坐标来自街景对齐或三维控点反解，非影片官方资料。剧照版权归原作者所有，"
+        "footer": ("本卡由 cine-sleuth 生成：坐标来自街景对齐、三维控点反解或实址地理编码，非影片官方资料。剧照版权归原作者所有，"
                    "仅供个人打卡参考；请勿进入私人领地、攀爬或拍摄受限区域。"),
     },
     "en": {
@@ -140,6 +152,7 @@ STRINGS = {
         "director": "Dir. ",
         "default_scene": "Filming Location Field Card",
         "sec_camera": "Camera & Pose Telemetry",
+        "sec_site": "Confirmed Site & Precision",
         "sec_frame": "Frame & Film Stock",
         "sec_gate": "Real Location vs. Set Evidence",
         "sec_light": "Daylight & Golden Hour",
@@ -155,12 +168,17 @@ STRINGS = {
         "kpi_match": "RootSIFT Inliers",
         "kpi_dino": "DINOv2 Lock",
         "kpi_rms": "Reproj. RMS",
+        "kpi_level": "Precision",
+        "kpi_site_rad": "Site Radius",
+        "kpi_bearing": "Viewing Dir.",
+        "kpi_source": "Provenance",
         "conf_film": "Film ID",
         "conf_pos": "Position",
         "conf_angle": "Camera Angle",
         "conf_gate": "Place / Set",
         "conf_visit": "Visitable",
-        "tier": {"high": "High", "medium": "Medium", "low": "Low", "unconfirmed": "Unconfirmed", "unsolved": "Unsolved"},
+        "tier": {"high": "High", "medium": "Medium", "low": "Low", "unconfirmed": "Unconfirmed", "unsolved": "Unsolved",
+                 "site": "Medium (Site)", "approx": "Approx.", "onsite": "On-site"},
         "gate": {"location": "Real Location", "hybrid": "Hybrid Set", "studio-set": "Studio Set", "vfx": "VFX", "unknown": "Unknown"},
         "visit": {"yes": "Visitable", "restricted": "Restricted", "unknown": "Access Unverified", "no": "Not Visitable"},
         "visit_short": {"yes": "Yes", "restricted": "Restricted", "unknown": "Unverified", "no": "No"},
@@ -177,6 +195,8 @@ STRINGS = {
         "now_unmatched_cap": "Nearby Street View (unmatched)",
         "sat_google": "Google Satellite · WGS84",
         "sat_esri": "Esri World Imagery · WGS84",
+        "sat_google_site": "Google Satellite · WGS84 · Site Pin",
+        "sat_esri_site": "Esri World Imagery · WGS84 · Site Pin",
         "marker": "Camera",
         "amap": "Amap (GCJ-02)",
         "bmap": "Baidu Maps (BD-09)",
@@ -198,7 +218,7 @@ STRINGS = {
         "pose_low_sv": "Best street-view alignment reached only {inl} inliers (floor 15), indicating missing coverage or vantage gap; coordinates are withheld.",
         "pose_low_res": "3D landmark resection did not meet verification floor ({pts} pts, RMS {rms:.1f} px); coordinates are withheld.",
         "pose_gate_block": "The set-vs-location gate returned {v}; no visitable street-level coordinate is printed.",
-        "footer": ("Generated by cine-sleuth: coordinates come from street-view alignment or 3D landmark resection, "
+        "footer": ("Generated by cine-sleuth: coordinates come from street-view alignment, 3D landmark resection, or geocoded site records, "
                    "not official studio records. Film stills belong to their copyright holders; personal reference only. "
                    "Respect private property and site photography rules."),
     },
@@ -270,7 +290,8 @@ def wrap(d: ImageDraw.ImageDraw, text: str, font, width: int) -> list[str]:
     return lines or [""]
 
 
-def confidence(pose: dict | None, film: dict | None, gate: dict | None, lang: str = "zh") -> dict:
+def confidence(pose: dict | None, film: dict | None, gate: dict | None, lang: str = "zh",
+               site: dict | None = None) -> dict:
     """Public confidence tier helper (kept compatible with tests and downstream tools)."""
     L = STRINGS[lang]
     T = L["tier"]
@@ -293,7 +314,15 @@ def confidence(pose: dict | None, film: dict | None, gate: dict | None, lang: st
         out[L["conf_film"]] = T["unconfirmed"]
 
     np_pose = _vendor.normalize_pose(pose)
-    if np_pose:
+    np_site = _vendor.normalize_pose(site)
+    gate_ok_site = (gate is None or gate.get("verdict") in ("location", "hybrid"))
+    has_verified_site = bool(
+        gate_ok_site and (
+            (np_pose and np_pose["precision_level"] == "site" and np_pose["verified"])
+            or (np_site and np_site["verified"])
+        )
+    )
+    if np_pose and np_pose["precision_level"] == "camera" and (np_pose["verified"] or not has_verified_site):
         if np_pose["source_kind"] == "resection":
             rms, rad, pts, dof = np_pose["rms_px"], np_pose["radius_m"], np_pose["points"], np_pose["dof"]
             pos_key = ("high" if rms <= 8.0 and rad <= 25.0 and pts >= 5 and dof >= 2
@@ -309,6 +338,14 @@ def confidence(pose: dict | None, film: dict | None, gate: dict | None, lang: st
                        else "medium" if (inl >= 15 or sem) else "low")
         out[L["conf_pos"]] = T[pos_key]
         out[L["conf_angle"]] = T[ang_key]
+    elif np_pose and np_pose["precision_level"] == "site" and np_pose["verified"] and gate_ok_site:
+        out[L["conf_pos"]] = T["site"]
+        out[L["conf_angle"]] = T["approx"] if np_pose.get("heading") is not None else T["onsite"]
+    elif np_site and np_site["verified"] and gate_ok_site:
+        out[L["conf_pos"]] = T["site"]
+        out[L["conf_angle"]] = T["approx"] if np_site.get("heading") is not None else T["onsite"]
+    elif np_pose and np_pose["precision_level"] == "camera":
+        out[L["conf_pos"]] = out[L["conf_angle"]] = T["low"]
     else:
         out[L["conf_pos"]] = out[L["conf_angle"]] = T["unsolved"]
 
@@ -334,19 +371,61 @@ def links(lat: float, lon: float, lang: str = "zh") -> list[tuple[str, str]]:
     return out
 
 
-def satellite(lat: float, lon: float, heading: float, hfov: float, work: Path,
-              lang: str = "zh", proxy: str | None = None, timeout: int = 90) -> tuple[Image.Image | None, str]:
-    """Satellite crop with the spot and view wedge; tries Google first, then falls back to Esri World Imagery."""
+def _overlay_site_pin(raw_im: Image.Image, meta: dict, lat: float, lon: float,
+                      radius_m: float, heading: float | None, hfov: float) -> Image.Image:
+    """Draw anti-aliased site uncertainty ring, center pin, and optional approximate view cone."""
+    z = int(meta["zoom"])
+    ox, oy = meta["origin_tile"]
+    m_per_px = max(0.05, float(meta.get("m_per_px") or geo.meters_per_px(z, lat)))
+    px, py = geo.ll2px(z, lat, lon)
+    cx, cy = px - ox * 256.0, py - oy * 256.0
+    w, h = raw_im.size
+    overlay = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    od = ImageDraw.Draw(overlay)
+
+    r_px = max(26.0, min(min(w, h) * 0.34, float(radius_m) / m_per_px))
+    # Translucent warm amber site footprint disk + ring
+    od.ellipse([cx - r_px, cy - r_px, cx + r_px, cy + r_px],
+               fill=(224, 140, 56, 44), outline=(245, 198, 92, 235), width=3)
+
+    # Optional approximate direction sector (visually distinct softer amber cone vs. yellow camera wedge)
+    if heading is not None:
+        cone_r = max(r_px * 1.65, 125.0)
+        a0 = (heading - hfov / 2.0 - 90.0) % 360.0
+        a1 = (heading + hfov / 2.0 - 90.0) % 360.0
+        od.pieslice([cx - cone_r, cy - cone_r, cx + cone_r, cy + cone_r], start=a0, end=a1,
+                    fill=(245, 198, 92, 54), outline=(255, 226, 130, 215), width=2)
+        ha = math.radians(heading - 90.0)
+        od.line([(cx, cy), (cx + cone_r * math.cos(ha), cy + cone_r * math.sin(ha))],
+                fill=(255, 230, 150, 190), width=2)
+
+    # Crisp center target pin (white halo + vermilion marker + bright core)
+    od.ellipse([cx - 12, cy - 12, cx + 12, cy + 12], fill=(255, 255, 255, 240))
+    od.ellipse([cx - 8, cy - 8, cx + 8, cy + 8], fill=(214, 64, 48, 255))
+    od.ellipse([cx - 3, cy - 3, cx + 3, cy + 3], fill=(255, 255, 255, 255))
+    return Image.alpha_composite(raw_im.convert("RGBA"), overlay).convert("RGB")
+
+
+def satellite(lat: float, lon: float, heading: float | None, hfov: float, work: Path,
+              lang: str = "zh", proxy: str | None = None, timeout: int = 90,
+              mode: str = "camera", radius_m: float = 60.0) -> tuple[Image.Image | None, str]:
+    """Satellite crop with camera FOV wedge (camera mode) or venue pin & radius ring (site mode)."""
     L = STRINGS[lang]
     work.mkdir(parents=True, exist_ok=True)
+    zoom = "19" if (mode == "camera" or radius_m <= 120) else "18" if radius_m <= 300 else "17"
     pts = work / "map_pts.json"
     pts.write_text(json.dumps({L["marker"]: [lat, lon]}, ensure_ascii=False), encoding="utf-8")
     proxy_args = ["--proxy", proxy] if proxy else []
-    for src, label in (("google", L["sat_google"]), ("esri", L["sat_esri"])):
+    sources = (
+        (("google", L["sat_google_site"]), ("esri", L["sat_esri_site"]))
+        if mode == "site"
+        else (("google", L["sat_google"]), ("esri", L["sat_esri"]))
+    )
+    for src, label in sources:
         raw = work / f"map_raw_{src}.png"
         out = work / f"map_{src}.png"
         try:
-            _vendor.run_vendor("tiles.py", "fetch", f"{lat},{lon}", "--zoom", "19", "--radius", "3",
+            _vendor.run_vendor("tiles.py", "fetch", f"{lat},{lon}", "--zoom", zoom, "--radius", "3",
                                "--source", src, *proxy_args, "--out", str(raw), timeout=timeout)
             if not raw.exists():
                 continue
@@ -354,6 +433,12 @@ def satellite(lat: float, lon: float, heading: float, hfov: float, work: Path,
             if float(np.asarray(raw_im.resize((64, 64))).mean()) <= 12.0:
                 print(f"  {src} satellite tiles came back empty; trying next source", file=sys.stderr)
                 continue
+            if mode == "site" or heading is None:
+                meta_p = raw.with_suffix(".json")
+                if meta_p.exists():
+                    meta = json.loads(meta_p.read_text(encoding="utf-8"))
+                    return _overlay_site_pin(raw_im, meta, lat, lon, radius_m, heading, hfov), label
+                return raw_im, label
             _vendor.run_vendor("tiles.py", "mark", str(raw), "--points", str(pts), "--label", "--sector",
                                f"{lat},{lon},{heading:.1f},{hfov:.1f},120", "--out", str(out), timeout=timeout)
             if out.exists():
@@ -382,7 +467,7 @@ def _round_image(im: Image.Image, radius: int) -> Image.Image:
     return out
 
 
-def render_compass_dial(heading: float, hfov: float, size: int = 196) -> Image.Image:
+def render_compass_dial(heading: float, hfov: float, size: int = 196, approx: bool = False) -> Image.Image:
     """3x supersampled compass rose showing camera heading needle and translucent FOV wedge."""
     ss = 3
     S = size * ss
@@ -443,9 +528,9 @@ def render_compass_dial(heading: float, hfov: float, size: int = 196) -> Image.I
     hub_r = S * 0.155
     d.ellipse([cx - hub_r, cy - hub_r, cx + hub_r, cy + hub_r],
               fill=(19, 23, 32, 245), outline=(255, 255, 255, 255), width=ss * 2)
-    f_deg = _vendor.font(17 * ss)
+    f_deg = _vendor.font((15 if approx else 17) * ss)
     f_dir = _vendor.font(11 * ss)
-    deg_txt = f"{heading % 360:.0f}°"
+    deg_txt = f"~{heading % 360:.0f}°" if approx else f"{heading % 360:.0f}°"
     dir_txt = _cardinal(heading)
     dw = d.textlength(deg_txt, font=f_deg)
     cw = d.textlength(dir_txt, font=f_dir)
@@ -460,6 +545,42 @@ def render_compass_dial(heading: float, hfov: float, size: int = 196) -> Image.I
         rr = r_inner + (r_outer - r_inner) * 0.56
         d.text((cx + rr * math.cos(ang), cy + rr * math.sin(ang)), lbl, fill=col, font=f_card, anchor="mm")
 
+    return im.resize((size, size), Image.LANCZOS)
+
+
+def render_site_radar(radius_m: float, size: int = 192, lang: str = "zh") -> Image.Image:
+    """3x supersampled concentric site-precision target widget when camera heading is unknown."""
+    ss = 3
+    S = size * ss
+    im = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    cx = cy = S / 2.0
+    r_outer = S * 0.44
+    r_mid = S * 0.34
+    r_in = S * 0.24
+
+    d.ellipse([cx - r_outer, cy - r_outer, cx + r_outer, cy + r_outer],
+              fill=(249, 247, 242, 255), outline=(210, 202, 188, 255), width=ss * 2)
+    d.ellipse([cx - r_mid, cy - r_mid, cx + r_mid, cy + r_mid],
+              fill=(253, 243, 226, 255), outline=(224, 140, 56, 210), width=ss * 2)
+    d.ellipse([cx - r_in, cy - r_in, cx + r_in, cy + r_in],
+              fill=(255, 250, 242, 255), outline=(224, 140, 56, 120), width=ss)
+    # Crosshair lines
+    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        d.line([(cx + dx * r_in, cy + dy * r_in), (cx + dx * r_outer, cy + dy * r_outer)],
+               fill=(185, 178, 166, 170), width=ss)
+
+    hub_r = S * 0.19
+    d.ellipse([cx - hub_r, cy - hub_r, cx + hub_r, cy + hub_r],
+              fill=(19, 23, 32, 245), outline=(255, 255, 255, 255), width=ss * 2)
+    f_val = _vendor.font(14 * ss)
+    f_sub = _vendor.font(10 * ss)
+    v_txt = f"±{radius_m:.0f}m"
+    s_txt = "场址级" if lang == "zh" else "SITE"
+    vw = d.textlength(v_txt, font=f_val)
+    sw = d.textlength(s_txt, font=f_sub)
+    d.text((cx - vw / 2, cy - 13 * ss), v_txt, fill=(255, 255, 255, 255), font=f_val)
+    d.text((cx - sw / 2, cy + 5 * ss), s_txt, fill=(245, 198, 92, 255), font=f_sub)
     return im.resize((size, size), Image.LANCZOS)
 
 
@@ -611,7 +732,8 @@ def _tier_colors(val: str) -> tuple[tuple[int, int, int], tuple[int, int, int], 
     v = val.lower()
     if v in ("高", "high", "是", "yes", "实景", "real location", "可打卡", "visitable"):
         return C_GREEN_BG, C_GREEN, C_GREEN
-    if v in ("中", "medium", "受限可访", "restricted", "混合场景", "hybrid set", "未核实", "unverified"):
+    if v in ("中", "medium", "中（场址）", "medium (site)", "概略", "approx.",
+             "受限可访", "restricted", "混合场景", "hybrid set", "未核实", "unverified"):
         return C_AMBER_BG, C_AMBER, C_AMBER
     if v in ("棚内搭景", "studio set", "特效合成", "vfx", "否", "no", "不可打卡", "not visitable"):
         return C_RED_BG, C_RED, C_RED
@@ -773,8 +895,19 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--film", type=Path)
     ap.add_argument("--still", type=Path, help="still.json from still.py")
-    ap.add_argument("--pose", type=Path, help="align.json from reframe.py OR solved JSON from pose.py")
+    ap.add_argument("--pose", type=Path, help="align.json from reframe.py, solved JSON from pose.py, or site.json from site.py")
+    ap.add_argument("--site", type=Path, help="site.json from site.py pin (Tier-3 confirmed filming venue fallback)")
+    ap.add_argument("--site-at", help="inline confirmed venue WGS84 lat,lon (shorthand when site.json is not passed)")
+    ap.add_argument("--site-name", default="", help="inline venue name for --site-at")
+    ap.add_argument("--site-address", default="", help="inline venue address for --site-at")
+    ap.add_argument("--site-radius", type=float, default=60.0, help="site-level radius in metres for --site-at")
+    ap.add_argument("--site-heading", type=float, default=None, help="optional approximate viewing bearing for --site-at")
+    ap.add_argument("--site-source", default="", help="provenance note for --site-at")
+    ap.add_argument("--site-reason", default="", help="why pixel-level pose could not lock for --site-at")
     ap.add_argument("--thennow", type=Path, help="thennow.json")
+    ap.add_argument("--now-photo", type=Path, help="optional modern site photo to display beside the still")
+    ap.add_argument("--now-date", default="", help="capture date label for --now-photo (e.g. 2025-04)")
+    ap.add_argument("--now-caption", default="", help="custom caption override for --now-photo")
     ap.add_argument("--light", type=Path, help="light.json")
     ap.add_argument("--setgate", type=Path, help="setgate.json")
     ap.add_argument("--notes", type=Path, help="markdown or plain text: what changed, how to get there, safety")
@@ -784,9 +917,19 @@ def main() -> None:
                     help="card UI language (auto infers zh if title/scene/notes has Chinese, else en)")
     ap.add_argument("--proxy", default=None, help=_vendor.PROXY_HELP)
     ap.add_argument("--out", type=Path, required=True)
-    args = ap.parse_args()
+    args = ap.parse_args(_vendor.neg_coords(sys.argv[1:]))
 
     film, pose_raw, still = load(args.film), load(args.pose), load(args.still)
+    site_raw = load(args.site)
+    if site_raw is None and args.site_at:
+        slat, slon = _vendor.parse_latlon(args.site_at)
+        site_raw = {
+            "source_kind": "site", "precision_level": "site", "verified": True,
+            "lat": slat, "lon": slon, "radius_m": args.site_radius,
+            "heading": args.site_heading, "heading_approx": args.site_heading is not None,
+            "place_name": args.site_name, "address": args.site_address,
+            "evidence_source": args.site_source, "why_site_only": args.site_reason,
+        }
     thennow, light, gate = load(args.thennow), load(args.light), load(args.setgate)
     if thennow and thennow.get("error"):
         thennow = None
@@ -805,23 +948,39 @@ def main() -> None:
         if not re.fullmatch(r"Q\d+", str(d.get("name", "")))
     )
 
-    conf = confidence(pose_raw, film, gate, lang=lang)
+    conf = confidence(pose_raw, film, gate, lang=lang, site=site_raw)
     np_pose = _vendor.normalize_pose(pose_raw)
-    pose_ok = bool(np_pose and np_pose["verified"]) and (
-        gate is None or gate.get("verdict") in ("location", "hybrid", "unknown"))
+    np_site = _vendor.normalize_pose(site_raw)
+    gate_allows_camera = (gate is None or gate.get("verdict") in ("location", "hybrid", "unknown"))
+    gate_allows_site = (gate is None or gate.get("verdict") in ("location", "hybrid"))
+
+    loc_mode = "withheld"   # "camera" | "site" | "withheld"
+    active_loc = None
+    if np_pose and np_pose["precision_level"] == "camera" and np_pose["verified"] and gate_allows_camera:
+        loc_mode = "camera"
+        active_loc = np_pose
+    elif np_pose and np_pose["precision_level"] == "site" and np_pose["verified"] and gate_allows_site:
+        loc_mode = "site"
+        active_loc = np_pose
+    elif np_site and np_site["verified"] and gate_allows_site:
+        loc_mode = "site"
+        active_loc = np_site
+
+    pose_ok = (loc_mode == "camera")
+    loc_ok = (loc_mode in ("camera", "site") and active_loc is not None)
     pose_reason = ""
-    if np_pose and not pose_ok:
-        if not np_pose["verified"]:
+    if not loc_ok:
+        if (np_pose and np_pose["verified"]) or (np_site and np_site["verified"]):
+            v_lbl = L["gate"].get((gate or {}).get("verdict", ""), (gate or {}).get("verdict", ""))
+            pose_reason = L["pose_gate_block"].format(v=v_lbl)
+        elif np_pose and not np_pose["verified"]:
             if np_pose["source_kind"] == "resection":
                 pose_reason = L["pose_low_res"].format(pts=np_pose["points"], rms=np_pose["rms_px"])
             else:
                 pose_reason = L["pose_low_sv"].format(inl=np_pose["inliers"])
         else:
-            v_lbl = L["gate"].get((gate or {}).get("verdict", ""), (gate or {}).get("verdict", ""))
-            pose_reason = L["pose_gate_block"].format(v=v_lbl)
+            pose_reason = L["no_pose"]
         conf[L["conf_pos"]] = conf[L["conf_angle"]] = L["tier"]["unsolved"]
-    elif not np_pose:
-        pose_reason = L["no_pose"]
 
     # Gather visual gallery panels
     imgs: list[tuple[Image.Image, str]] = []
@@ -856,7 +1015,12 @@ def main() -> None:
             cap = L["now_ref_cap"].format(date=nd_s) if thennow.get("mode") == "reference-photo" else L["now_sv_cap"].format(date=nd_s)
             imgs.append((Image.open(np_path).convert("RGB"), cap))
             now_added = True
-    if not now_added and args.pose:
+    if not now_added and args.now_photo and args.now_photo.exists():
+        nd = _vendor.fmt_date(args.now_date) or ("现状参考" if lang == "zh" else "current")
+        cap = args.now_caption or L["now_ref_cap"].format(date=nd)
+        imgs.append((Image.open(args.now_photo).convert("RGB"), cap))
+        now_added = True
+    if not now_added and args.pose and loc_mode != "site":
         cand = args.pose.with_name(args.pose.stem + "_best_view.jpg")
         if cand.exists():
             dt = (np_pose or {}).get("date") or "?"
@@ -864,10 +1028,13 @@ def main() -> None:
             imgs.append((Image.open(cand).convert("RGB"), cap))
 
     map_img, map_label = (None, "")
-    if pose_ok and np_pose:
+    if loc_ok and active_loc:
         with tempfile.TemporaryDirectory(prefix="cine_card_") as tmp_card_dir:
-            map_img, map_label = satellite(np_pose["lat"], np_pose["lon"], np_pose["heading"],
-                                           np_pose["hfov"], Path(tmp_card_dir), lang=lang, proxy=args.proxy)
+            map_img, map_label = satellite(
+                active_loc["lat"], active_loc["lon"], active_loc.get("heading"),
+                active_loc["hfov"], Path(tmp_card_dir), lang=lang, proxy=args.proxy,
+                mode=loc_mode, radius_m=float(active_loc.get("radius_m") or 60.0),
+            )
 
     # Fonts
     f_h1 = _vendor.font(46)
@@ -911,10 +1078,12 @@ def main() -> None:
             bg_b, fg_b, dot_b = C_AMBER_BG, C_AMBER, C_AMBER
         bw = int(canvas.draw.textlength(badge_txt, font=f_sm)) + 48
         _draw_pill(canvas.img, canvas.draw, W - MARGIN - bw, 48, badge_txt, f_sm, bg=bg_b, fg=fg_b, dot=dot_b, pad_x=16, h=40)
-    elif pose_ok:
-        badge_txt = "SOLVED" if lang == "en" else "机位已解算"
+    elif loc_ok:
+        badge_txt = (("SOLVED" if lang == "en" else "机位已解算") if loc_mode == "camera"
+                     else ("SITE CONFIRMED" if lang == "en" else "实址已确认"))
         bw = int(canvas.draw.textlength(badge_txt, font=f_sm)) + 48
-        _draw_pill(canvas.img, canvas.draw, W - MARGIN - bw, 48, badge_txt, f_sm, bg=C_GREEN_BG, fg=C_GREEN, dot=C_GREEN, pad_x=16, h=40)
+        bg_b, fg_b, dot_b = (C_GREEN_BG, C_GREEN, C_GREEN) if loc_mode == "camera" else (C_AMBER_BG, C_AMBER, C_AMBER)
+        _draw_pill(canvas.img, canvas.draw, W - MARGIN - bw, 48, badge_txt, f_sm, bg=bg_b, fg=fg_b, dot=dot_b, pad_x=16, h=40)
 
     y = hdr_h + 28
 
@@ -922,7 +1091,8 @@ def main() -> None:
     if len(imgs) >= 2:
         n_img = min(len(imgs), 3)
         slot_w = (W - 2 * MARGIN - GAP * (n_img - 1)) // n_img
-        row_h = 370 if n_img == 2 else 286
+        still_asp = imgs[0][0].size[0] / float(max(1, imgs[0][0].size[1]))
+        row_h = (440 if still_asp < 1.70 else 380) if n_img == 2 else 286
         for i, (im, cap) in enumerate(imgs[:n_img]):
             _paste_photo_with_tag(canvas, im, MARGIN + i * (slot_w + GAP), y, slot_w, row_h, cap, f_tag)
         y += row_h + GAP
@@ -942,15 +1112,15 @@ def main() -> None:
         yl += hero_h + GAP
 
     # ---- LEFT COLUMN: Satellite Map (or Withheld Callout) + Then/Now Ledger + Standing Notes ----
-    if pose_ok and np_pose and map_img is not None:
+    if loc_ok and active_loc and map_img is not None:
         map_h = 416
-        coord_tag = f"{np_pose['lat']:.6f}, {np_pose['lon']:.6f}"
-        # Shift vertical crop bias gently toward heading direction (north = negative y, south = positive y)
-        bias_y = -0.18 * math.cos(math.radians(np_pose["heading"]))
+        coord_tag = f"{active_loc['lat']:.6f}, {active_loc['lon']:.6f}"
+        hd_v = active_loc.get("heading")
+        bias_y = -0.18 * math.cos(math.radians(hd_v)) if (loc_mode == "camera" and hd_v is not None) else 0.0
         _paste_photo_with_tag(canvas, map_img, lx, yl, LEFT_W, map_h, map_label, f_tag,
                               sub_tag=coord_tag, tag_pos="bottom-left", bias_y=bias_y)
         yl += map_h + GAP
-    elif not pose_ok:
+    elif not loc_ok:
         # Warm amber callout card explaining honestly why coordinates are withheld
         w_lines = wrap(canvas.draw, pose_reason, f_body, LEFT_W - 52)
         ch = 64 + 32 * len(w_lines) + 20
@@ -1026,8 +1196,9 @@ def main() -> None:
         yl += ch + GAP
 
     # ---- RIGHT COLUMN: Visual Telemetry Widgets ----
-    # 1. Camera Rig & Compass Dial Card (only when pose_ok)
-    if pose_ok and np_pose:
+    # 1. Camera Rig & Compass Dial Card (camera mode) OR Confirmed Site Telemetry Card (site mode)
+    if loc_mode == "camera" and active_loc:
+        np_pose = active_loc
         dial = render_compass_dial(np_pose["heading"], np_pose["hfov"], size=192)
         # Prepare 2x2 KPI tiles
         focal_val = f"{np_pose['equiv_focal_mm']:.0f} mm"
@@ -1082,11 +1253,68 @@ def main() -> None:
 
         canvas.draw.text((rx + 22, yr + ch - 30), prov, fill=MUTED, font=f_xs)
         yr += ch + GAP
+    elif loc_mode == "site" and active_loc:
+        s_hd = active_loc.get("heading")
+        s_rad = float(active_loc.get("radius_m") or 60.0)
+        widget = (render_compass_dial(s_hd, active_loc["hfov"], size=192, approx=True)
+                  if s_hd is not None else render_site_radar(s_rad, size=192, lang=lang))
+        lvl_val = "场址级" if lang == "zh" else "Site-level"
+        lvl_sub = "实址已确认" if lang == "zh" else "Venue confirmed"
+        rad_val = f"±{s_rad:.0f} m"
+        rad_sub = "到场微调机位" if lang == "zh" else "Refine on site"
+        if s_hd is not None:
+            brg_val = f"~{s_hd:.0f}° {_cardinal(s_hd)}"
+            brg_sub = "地理概略视向" if lang == "zh" else "Approx. sightline"
+        else:
+            brg_val = "待现场微调" if lang == "zh" else "On-site"
+            brg_sub = "以实景为准" if lang == "zh" else "Match by eye"
+        src_raw = active_loc.get("evidence_source") or ("实址地理编码" if lang == "zh" else "Geocoded venue")
+        parts_s = [p.strip() for p in re.split(r"[+·/]", src_raw) if p.strip()]
+        src_val = " · ".join(parts_s[:2]) if parts_s else src_raw.strip()
+        src_sub = "可溯源实址" if lang == "zh" else "Verified record"
+
+        kpis = [
+            (L["kpi_level"], lvl_val, lvl_sub),
+            (L["kpi_site_rad"], rad_val, rad_sub),
+            (L["kpi_bearing"], brg_val, brg_sub),
+            (L["kpi_source"], src_val, src_sub),
+        ]
+        why_note = active_loc.get("why_site_only") or (
+            "原景已改建或街景未覆盖，本卡提供实址坐标与导航，精确机位可到场微调。"
+            if lang == "zh" else
+            "Rebuilt or off-road venue without pixel lock; coordinates guide you to the confirmed site."
+        )
+        why_lines = wrap(canvas.draw, why_note, f_xs, RIGHT_W - 44)[:2]
+        ch = 264 + 20 * len(why_lines) + 14
+        canvas.card_box(rx, yr, RIGHT_W, ch)
+        canvas.draw.text((rx + 22, yr + 16), L["sec_site"], fill=INK, font=f_sec)
+        canvas.img.paste(widget, (rx + 18, yr + 56), widget)
+
+        gx = rx + 224
+        gw = (RIGHT_W - 246 - 12) // 2
+        gh = 90
+        for idx, (kl, kv, ks) in enumerate(kpis):
+            tx = gx + (idx % 2) * (gw + 12)
+            ty = yr + 56 + (idx // 2) * (gh + 12)
+            canvas.draw.rounded_rectangle([tx, ty, tx + gw, ty + gh], radius=10, fill=BG_SUBTLE, outline=(234, 228, 218), width=1)
+            canvas.draw.text((tx + 12, ty + 8), kl, fill=MUTED, font=f_xs)
+            kv_fit = kv
+            v_font = f_kpi if canvas.draw.textlength(kv_fit, font=f_kpi) <= gw - 20 else f_sec if canvas.draw.textlength(kv_fit, font=f_sec) <= gw - 20 else f_sm
+            while kv_fit and canvas.draw.textlength(kv_fit, font=v_font) > gw - 20:
+                kv_fit = kv_fit[:-2] + "…" if len(kv_fit) > 2 else ""
+            canvas.draw.text((tx + 12, ty + (30 if v_font is f_kpi else 34)), kv_fit, fill=INK, font=v_font)
+            canvas.draw.text((tx + 12, ty + 64), ks, fill=SOFT, font=f_xs)
+
+        ny = yr + 258
+        for ln in why_lines:
+            canvas.draw.text((rx + 22, ny), ln, fill=MUTED, font=f_xs)
+            ny += 20
+        yr += ch + GAP
 
     # 2. Frame & Set-Gate Visual Cards
     if still:
         yr += _draw_frame_card(canvas, rx, yr, RIGHT_W, still, lang, f_sec, f_sm, f_xs) + GAP
-    if gate and not pose_ok:
+    if gate and not loc_ok:
         yr += _draw_gate_card(canvas, rx, yr, RIGHT_W, gate, lang, f_sec, f_sm, f_xs) + GAP
 
     # 3. 24h Daylight & Golden Hour Timeline Card
@@ -1097,7 +1325,7 @@ def main() -> None:
         d0 = min(days, key=lambda d: abs((date.fromisoformat(d["date"]) - date.fromisoformat(today)).days)) if days else {}
         match_win = None
         match_note = ""
-        if bm:
+        if bm and light.get("heading") is not None:
             best_m = max(bm.items(), key=lambda kv: kv[1]["days"])
             parts = best_m[1]["window"].replace("-", "–").split("–")
             if len(parts) == 2:
@@ -1159,17 +1387,18 @@ def main() -> None:
             py += 22
     yr += ch + GAP
 
-    # 5. Scannable Map QR Code Card (strictly ONLY when pose_ok)
+    # 5. Scannable Map QR Code Card (camera mode OR confirmed site mode)
     # Rule: mainland China -> dual QR (Amap GCJ-02 + Google Maps WGS84); outside China -> Google Maps only.
-    if pose_ok and np_pose:
-        in_cn = _vendor.is_mainland_china(np_pose["lat"], np_pose["lon"])
-        nav = links(np_pose["lat"], np_pose["lon"], lang=lang)
+    if loc_ok and active_loc:
+        nav_lat, nav_lon = active_loc["lat"], active_loc["lon"]
+        in_cn = _vendor.is_mainland_china(nav_lat, nav_lon)
+        nav = links(nav_lat, nav_lon, lang=lang)
         google_url = nav[0][1]
         amap_url = next((u for n, u in nav if ("高德" in n or "Amap" in n)), None)
         if in_cn and amap_url:
             qr_amap = render_qr(amap_url, size=140)
             qr_goog = render_qr(google_url, size=140)
-            glat, glon = geo.wgs2gcj(np_pose["lat"], np_pose["lon"])
+            glat, glon = geo.wgs2gcj(nav_lat, nav_lon)
             q_sz = max((qr_amap.size[0] if qr_amap else 128), (qr_goog.size[0] if qr_goog else 128))
             tile_w = (RIGHT_W - 44 - 16) // 2
             tile_h = q_sz + 46
@@ -1194,7 +1423,7 @@ def main() -> None:
                 lw = int(canvas.draw.textlength(qlbl, font=f_xs))
                 canvas.draw.text((tx0 + (tile_w - lw) // 2, ty0 + tile_h - 28), qlbl, fill=INK, font=f_xs)
             cy = yr + 52 + tile_h + 12
-            canvas.draw.text((rx + 22, cy), f"WGS84  {np_pose['lat']:.6f}, {np_pose['lon']:.6f}", fill=ACCENT, font=f_xs)
+            canvas.draw.text((rx + 22, cy), f"WGS84  {nav_lat:.6f}, {nav_lon:.6f}", fill=ACCENT, font=f_xs)
             canvas.draw.text((rx + 22, cy + 22), f"GCJ-02 {glat:.6f}, {glon:.6f}", fill=MUTED, font=f_xs)
             yr += ch + GAP
         else:
@@ -1218,7 +1447,7 @@ def main() -> None:
                 canvas.draw.text((tx, ty), ln, fill=INK, font=f_sm)
                 ty += 26
             ty += 8
-            canvas.draw.text((tx, ty), f"WGS84  {np_pose['lat']:.6f}, {np_pose['lon']:.6f}", fill=ACCENT, font=f_xs)
+            canvas.draw.text((tx, ty), f"WGS84  {nav_lat:.6f}, {nav_lon:.6f}", fill=ACCENT, font=f_xs)
             ty += 26
             for ln in wrap(canvas.draw, L["nav_also"], f_xs, tw_box)[:2]:
                 canvas.draw.text((tx, ty), ln, fill=SOFT, font=f_xs)
@@ -1242,8 +1471,11 @@ def main() -> None:
     else:
         final.save(args.out, quality=95, subsampling=0)
     print(f"card ({lang}): {args.out}  ({final.size[0]}x{final.size[1]})")
-    if pose_ok and np_pose:
-        print(f"  coords: {np_pose['lat']:.6f}, {np_pose['lon']:.6f}  h{np_pose['heading']:.0f} p{np_pose['pitch']:+.0f} fov{np_pose['hfov']:.0f} ({np_pose['equiv_focal_mm']:.0f}mm)")
+    if loc_mode == "camera" and active_loc:
+        print(f"  coords (camera): {active_loc['lat']:.6f}, {active_loc['lon']:.6f}  h{active_loc['heading']:.0f} p{active_loc['pitch']:+.0f} fov{active_loc['hfov']:.0f} ({active_loc['equiv_focal_mm']:.0f}mm)")
+    elif loc_mode == "site" and active_loc:
+        hd_s = f"  approx h{active_loc['heading']:.0f}" if active_loc.get("heading") is not None else "  heading on-site"
+        print(f"  coords (site ±{active_loc['radius_m']:.0f}m): {active_loc['lat']:.6f}, {active_loc['lon']:.6f}{hd_s}")
     else:
         print(f"  coords: withheld ({pose_reason})")
     for k, v in conf.items():

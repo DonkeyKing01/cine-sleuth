@@ -476,6 +476,9 @@ def main() -> None:
         ap.error("provide --pose align.json (street-view mode) or --now-photo IMAGE (reference-photo mode)")
 
     pose = json.loads(args.pose.read_text(encoding="utf-8"))
+    if pose.get("source_kind") == "site" or "best" not in pose:
+        raise SystemExit(f"{args.pose} does not hold a street-view panorama pose (e.g. site-level pin or 3D resection): "
+                         "use --now-photo IMAGE --now-date YYYY-MM --now-source '<credit>' for reference-photo comparison.")
     if pose["best"]["inliers"] < 15 and not pose["best"].get("semantic_locked"):
         raise SystemExit(f"the pose in {args.pose} is not confident ({pose['best']['inliers']} inliers, floor 15): "
                          "a then/now comparison at a pose nobody trusts would be a picture of the wrong place. "

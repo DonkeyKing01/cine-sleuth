@@ -42,7 +42,7 @@
 
 ```bash
 uv run scripts/doctor.py --network     # 检查本地工具、浏览器与 Wikipedia/Wikidata/GSV/百度/Esri 连通性
-uv run tests/test_cine_sleuth.py       # 24 项离线单元测试（无需联网）
+uv run tests/test_cine_sleuth.py       # 30 项离线单元测试（无需联网）
 ```
 
 然后把你截图的电影画面交给 Agent，直接说：
@@ -178,9 +178,11 @@ flowchart LR
   C --> D["geo-sleuth 核心<br/>board.py · poi.py · osm.py · tiles.py · sat_scan.py"]
   D --> E{"街景是否覆盖？"}
   E -->|是| F["reframe.py (+ 按需 _dino.py)<br/>Google / 百度本地瓦片 · RootSIFT + DINOv2"]
-  E -->|否| G["pose.py / terrain.py (geo-sleuth)<br/>三维控点反解 · DEM 山脊天际线"]
+  E -->|远景地标| G["pose.py / terrain.py (geo-sleuth)<br/>三维控点反解 · DEM 山脊天际线"]
+  E -->|已改建/无街景| S["site.py<br/>场址确认级坐标 · ±半径 · 概略视向"]
   F --> H["setgate.py<br/>实景 · 混合 · 棚拍 · 特效"]
   G --> H
+  S --> H
   H --> I["thennow.py<br/>历史 vs 最新街景 · 或 --now-photo 实拍对比"]
   I --> J["lightmatch.py · card.py · route.py<br/>黄金时刻 · 双语 Bento 打卡卡 · 步行行程"]
 ```
@@ -190,7 +192,7 @@ flowchart LR
 | **读帧清洗**：黑/白边裁切、字幕与台标掩码、画幅与胶片颗粒 | 脚本测量，模型读图 | `still.py` |
 | **影片史实**：消歧直查、Wikidata 外部 ID 与 P915/P840、跨语种拍摄句补全 | 脚本 | `film.py` |
 | **候选定位**：证据盘、OCR、反搜、OSM、卫星 CLIP 扫描、DEM 天际线 | vendored `geo-sleuth` 排序，模型判断 | `vendor/geo-sleuth/scripts/*` |
-| **机位求解**：Google/百度全景本地重投影，或三维控点反解（`pose.py`） | 脚本搜索，模型目视复核 | `reframe.py`、`_dino.py`、`vendor/.../pose.py` |
+| **三层定位阶梯**：街景重投影（`reframe.py`）、三维反解（`pose.py`）或实址确认（`site.py`） | 脚本解析，模型目视复核 | `reframe.py`、`_dino.py`、`vendor/.../pose.py`、`site.py` |
 | **实景/棚拍闸门**：综合影片记录、画面线索与街景覆盖度 | 脚本加权，模型填线索 | `setgate.py` |
 | **今昔对比与交付**：历史街景对比、光照时间窗、双语 Bento 打卡卡、多剧照行程 | 脚本 | `thennow.py`、`lightmatch.py`、`card.py`、`route.py` |
 
@@ -205,9 +207,10 @@ flowchart LR
 | 影片消歧识别、Wikidata 结构化事实、跨语种维基拍摄句自动补全、`films-at` 周边电影检索 | `film.py` |
 | Google 与百度全景本地瓦片重投影（含老街景黑边裁剪、百度隧道过滤）、RootSIFT + 单应性闭式反解、`--focus`、`--film-year` | `reframe.py` |
 | 按需加载的 DINOv2（`facebook/dinov2-small`）全局检索 + 稠密 Patch RANSAC 对齐 | `_dino.py` |
+| 第三层场址确认工具：全球 OSM Nominatim 检索（`resolve`，不劫持港澳台）与实址落点（`pin`，支持 `--look-toward` 计算概略视向） | `site.py` |
 | 实景 / 棚拍 / 特效 / 混合闸门（按 `nearest_pano_dist_m` 区分无覆盖与矛盾，输出 `visitable_status`） | `setgate.py` |
 | 历史 vs 最新街景同机位对比与变化热图（含 DINOv2 对齐兜底）+ 步行区 `--now-photo` 模式 | `thennow.py` |
-| 复现光线的日期窗口、日出日落、清晨与傍晚黄金时刻（支持直读 `align.json` 或 `pose.py` JSON） | `lightmatch.py` |
+| 复现光线的日期窗口、日出日落、清晨与傍晚黄金时刻（支持直读 `align.json`、`pose.py` JSON 或无朝向 `site.json`） | `lightmatch.py` |
 | 双栏杂志 Bento 中英双语打卡卡（`--lang auto|en|zh`）：3× 矢量罗盘仪、24 小时日光条、色阶置信度徽章、扫码导航二维码（中国大陆支持高德 + Google 双码，海外支持 Google） | `card.py` |
 | 多剧照步行行程规划（过滤未验证位姿、自适应视野扇形、谷歌 + 高德导航链接） | `route.py` |
 | 一键串跑脚本（`tools/run_case.sh`）与种子随机抽帧验证工具（`tools/random_stills.py`） | `tools/` |
@@ -243,7 +246,7 @@ flowchart LR
 |---|---|---|
 | 百度本地瓦片求解（`qt=pdata`） | 上海北苏州路真值 `100°/0°/60°` 与 `250°/+5°/45°` | 恢复 **`100°/0°/60°`**（1,347 内点，28.7 s）与 **`251°/+4°/45°`**（1,432 内点，30.8 s） |
 | 老式 2008 GSV 黑边裁剪 | 2008-05 芝加哥全景 `240w8twzjMypFFbNHBIYUQ`（`3328×1664` 填于 `4096×2048`） | 正北校准内点 **242 → 1,646**（6.8×），彻底消除 `zoom=4` 黑图 |
-| 离线单元测试 | 隔离目录单命令 `uv run tests/test_cine_sleuth.py` | **24 / 24 通过**（~2 s，含 `cv2.QRCodeDetector` 实测二维码解码） |
+| 离线单元测试 | 隔离目录单命令 `uv run tests/test_cine_sleuth.py` | **30 / 30 通过**（~2 s，含 `cv2.QRCodeDetector` 实测二维码解码与第三层场址卡） |
 | 跨半球与港澳台路由 | 悉尼 `-33.8568,151.2153`、香港走 GSV + Google 单码、上海走百度 + 高德/Google 双码 | 全部通过 |
 
 ## 环境要求
