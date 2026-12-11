@@ -42,7 +42,7 @@
 
 ```bash
 uv run scripts/doctor.py --network     # 检查本地工具、浏览器与 Wikipedia/Wikidata/GSV/百度/Esri 连通性
-uv run tests/test_cine_sleuth.py       # 20 项离线单元测试（无需联网）
+uv run tests/test_cine_sleuth.py       # 22 项离线单元测试（无需联网）
 ```
 
 然后把你截图的电影画面交给 Agent，直接说：
@@ -196,7 +196,7 @@ flowchart LR
 | 实景 / 棚拍 / 特效 / 混合闸门（按 `nearest_pano_dist_m` 区分无覆盖与矛盾，输出 `visitable_status`） | `setgate.py` |
 | 历史 vs 最新街景同机位对比与变化热图（含 DINOv2 对齐兜底）+ 步行区 `--now-photo` 模式 | `thennow.py` |
 | 复现光线的日期窗口、日出日落、清晨与傍晚黄金时刻（支持直读 `align.json` 或 `pose.py` JSON） | `lightmatch.py` |
-| 动态高度中英双语打卡卡（`--lang auto|en|zh`）、三联对比条、宽幅卫星扇形与 Esri 自动兜底 | `card.py` |
+| 双栏杂志 Bento 中英双语打卡卡（`--lang auto|en|zh`）：3× 矢量罗盘仪、24 小时日光条、色阶置信度徽章、扫码导航二维码（中国大陆支持高德 + Google 双码，海外支持 Google） | `card.py` |
 | 多剧照步行行程规划（过滤未验证位姿、自适应视野扇形、谷歌 + 高德导航链接） | `route.py` |
 | 一键串跑脚本（`tools/run_case.sh`）与种子随机抽帧验证工具（`tools/random_stills.py`） | `tools/` |
 
@@ -229,7 +229,7 @@ flowchart LR
 |---|---|---|
 | 百度本地瓦片求解（`qt=pdata`） | 上海北苏州路真值 `100°/0°/60°` 与 `250°/+5°/45°` | 恢复 **`100°/0°/60°`**（1,347 内点，28.7 s）与 **`251°/+4°/45°`**（1,432 内点，30.8 s） |
 | 老式 2008 GSV 黑边裁剪 | 2008-05 芝加哥全景 `240w8twzjMypFFbNHBIYUQ`（`3328×1664` 填于 `4096×2048`） | 正北校准内点 **242 → 1,646**（6.8×），彻底消除 `zoom=4` 黑图 |
-| 离线单元测试 | 隔离目录单命令 `uv run tests/test_cine_sleuth.py` | **20 / 20 通过**（~1.1 s，零网络） |
+| 离线单元测试 | 隔离目录单命令 `uv run tests/test_cine_sleuth.py` | **22 / 22 通过**（~1.1 s，零网络） |
 | 南半球负坐标与双引擎渲染 | 悉尼 `-33.8568,151.2153`（`lightmatch.py`、`film.py films-at`）、`reframe.py render`（GSV + 百度） | 全部通过 |
 
 ## 环境要求

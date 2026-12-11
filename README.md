@@ -42,7 +42,7 @@ Copy or install the `cine-sleuth` folder into your agent's skills directory (see
 
 ```bash
 uv run scripts/doctor.py --network     # verify tools, browser, Wikipedia, Wikidata, GSV, Baidu & Esri
-uv run tests/test_cine_sleuth.py       # 20 offline unit tests (no network required)
+uv run tests/test_cine_sleuth.py       # 22 offline unit tests (no network required)
 ```
 
 Then ask your agent:
@@ -197,7 +197,7 @@ flowchart LR
 | Real location vs studio set vs VFX vs hybrid gate (`nearest_pano_dist_m` coverage separation + `visitable_status`) | `setgate.py` |
 | Historical vs latest street-view comparison + change map (with DINOv2 pair alignment) and pedestrian `--now-photo` mode | `thennow.py` |
 | Matching sun-azimuth dates, sunrise/sunset, morning & evening golden hours (accepts `align.json` or `pose.py` JSON) | `lightmatch.py` |
-| Dynamic-height EN/ZH check-in card (`--lang auto|en|zh`), 3-panel still/then/now strip, wide satellite wedge with Esri fallback | `card.py` |
+| Bento-grid EN/ZH check-in card (`--lang auto|en|zh`): 3× vector compass/FOV dial, 24h daylight bar, confidence pills, scannable QR navigation (Amap + Google in mainland China; Google outside China) | `card.py` |
 | Multi-still walking itinerary with unverified-pose filtering, adaptive satellite wedges, Google Maps & Amap links | `route.py` |
 | End-to-end runner (`tools/run_case.sh`) and seeded random-still validation harness (`tools/random_stills.py`) | `tools/` |
 
@@ -230,7 +230,7 @@ Before adding the lazy DINOv2 fallback, legacy GSV padding trim, and Baidu tunne
 |---|---|---|
 | Baidu local tile solver (`qt=pdata`) | Shanghai North Suzhou Creek Rd truth `100°/0°/60°` & `250°/+5°/45°` | Recovered **`100°/0°/60°`** (1,347 inl, 28.7 s) & **`251°/+4°/45°`** (1,432 inl, 30.8 s) |
 | Legacy 2008 GSV padding trim | May 2008 Chicago pano `240w8twzjMypFFbNHBIYUQ` (`3328×1664` in `4096×2048`) | North calibration inliers **242 → 1,646** (6.8×); zero black `zoom=4` renders |
-| Offline test suite | `uv run tests/test_cine_sleuth.py` (clean-room directory) | **20 / 20 passed** (~1.1 s, zero network) |
+| Offline test suite | `uv run tests/test_cine_sleuth.py` (clean-room directory) | **22 / 22 passed** (~1.1 s, zero network) |
 | Cross-hemisphere & dual-engine render | Sydney `-33.8568,151.2153` (`lightmatch.py`, `film.py films-at`), `reframe.py render` (GSV + Baidu) | All passed cleanly |
 
 ## Requirements and setup

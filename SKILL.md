@@ -171,8 +171,9 @@ uv run ${CLAUDE_SKILL_DIR}/scripts/route.py --poses a.align.json b.align.json --
 unsafe, and what a visitor will actually see. `card.py` supports `--lang auto|en|zh`, accepts either
 `reframe.py`'s `align.json` or `vendor/geo-sleuth/scripts/pose.py`'s solved JSON, grows dynamically (never
 clips), shows a 3-panel strip (`still | then | now`) when `then_view.jpg` aligns, falls back to Esri World
-Imagery when Google satellite tiles throttle, prints site access, and refuses to print a coordinate when
-the pose is unverified or the gate says the frame is a set.
+Imagery when Google satellite tiles throttle, renders a compass/FOV dial, 24h daylight bar, confidence
+pills and scannable map QR code (dual Amap + Google Maps inside mainland China; Google Maps outside
+China), and refuses to print coordinates or QR codes when the pose is unverified or the gate says set.
 
 ## Output
 

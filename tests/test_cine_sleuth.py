@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["pillow", "numpy", "opencv-python-headless", "pytest"]
+# dependencies = ["pillow", "numpy", "opencv-python-headless", "segno", "pytest"]
 # ///
 """Offline unit tests for cine-sleuth scripts (zero network required)."""
 from __future__ import annotations
@@ -352,6 +352,37 @@ def test_pose_py_resection_bridge_and_english_card(tmp_path: Path):
                     "--out", str(lt_file)], check=True, capture_output=True)
     lt = json.loads(lt_file.read_text(encoding="utf-8"))
     assert abs(lt["at"][0] - 48.8584) < 1e-4 and lt["heading"] == 135.0
+
+
+def test_card_visual_widgets():
+    dial = card.render_compass_dial(231.0, 28.0, size=192)
+    assert dial.size == (192, 192) and dial.mode == "RGBA"
+    icon = card.render_aspect_icon(2.39, w=108, h=66)
+    assert icon.size == (108, 66)
+    bar = card.render_daylight_bar({"sunrise": "07:30", "golden_morning_end": "08:00",
+                                    "golden_evening": "16:30", "sunset": "17:00"}, ("08:00", "09:10"), width=500, lang="en")
+    assert bar.size[0] == 500
+    url = "https://www.google.com/maps/search/?api=1&query=37.101235,-109.991216"
+    qr = card.render_qr(url, size=128)
+    assert qr is not None and qr.size[0] >= 128
+    decoded, _, _ = cv2.QRCodeDetector().detectAndDecode(np.asarray(qr))
+    assert decoded == url, f"QR failed to decode cleanly: {decoded!r}"
+
+
+def test_card_china_dual_qr(tmp_path: Path):
+    # Mainland China coordinates must generate both Amap (GCJ-02) and Google Maps (WGS84) scannable QR links
+    nav_cn = card.links(31.243822, 121.474356, lang="zh")
+    amap_url = next(u for n, u in nav_cn if "高德" in n)
+    google_url = next(u for n, u in nav_cn if n == "Google Maps")
+    for u in (amap_url, google_url):
+        qr = card.render_qr(u, size=128)
+        assert qr is not None
+        decoded, _, _ = cv2.QRCodeDetector().detectAndDecode(np.asarray(qr))
+        assert decoded == u
+
+    # Outside China must emit Google Maps without Amap
+    nav_us = card.links(37.101235, -109.991216, lang="en")
+    assert all("amap" not in u.lower() for _, u in nav_us)
 
 
 if __name__ == "__main__":
