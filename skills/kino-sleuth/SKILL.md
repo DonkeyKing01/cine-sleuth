@@ -9,7 +9,7 @@ Goal: from a still a fan screenshots, produce a **check-in card that holds up**:
 
 Every claim points at a command that ran and a file it produced. The film's own account of itself is a lead; the frame and today's geometry have to agree with it.
 
-> `${CLAUDE_SKILL_DIR}` is the directory containing this `SKILL.md`. Claude Code substitutes it automatically; in Codex, Cursor, or other agents, replace it with the skill folder path directly — or set it first (`export CLAUDE_SKILL_DIR=<path>` in bash/zsh, or `$env:CLAUDE_SKILL_DIR = "<path>"` in Windows PowerShell).
+> `${CLAUDE_SKILL_DIR}` means the directory containing this `SKILL.md`. Claude Code substitutes it automatically; in Codex, Cursor, Gemini CLI, OpenCode, DeepSeek Harness, MiniMax Code, or Windows PowerShell, **replace `${CLAUDE_SKILL_DIR}` directly with the quoted path to this folder** (leaving it unset expands to `/scripts/...` and fails). Always wrap paths containing spaces or non-ASCII characters in double quotes.
 
 ## Layers
 
@@ -79,7 +79,7 @@ uv run ${CLAUDE_SKILL_DIR}/scripts/film.py id --title "<title>" [--title "<origi
 
 ### 3. Name the candidate place
 
-Use the vendored geo-sleuth core exactly as its own SKILL.md says (`board.py`, `poi.py`, `osm.py`,
+Use the vendored geo-sleuth core scripts and `vendor/geo-sleuth/references/` (`board.py`, `poi.py`, `osm.py`,
 `tiles.py`, `sat_scan.py`, `match.py`): put every candidate on the board, rank by evidence, and do not
 hand-pick. Film facts give the first candidates (a named street, a hotel, a bridge, a studio). A still that
 shows a real skyline, a real street and a real sign is a location candidate; a still that shows a painted

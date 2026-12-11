@@ -304,7 +304,7 @@ def _dino_pair_align(still_path: Path, target_bgr: np.ndarray,
         tp = tdir / "target.jpg"
         out_p = tdir / "pair.json"
         _vendor.imwrite_unicode(str(tp), target_bgr, [cv2.IMWRITE_JPEG_QUALITY, 92])
-        cmd = ["uv", "run", str(dino_script), "align-pair",
+        cmd = [_vendor.uv_bin(), "run", str(dino_script), "align-pair",
                "--still", str(still_path), "--target", str(tp), "--out", str(out_p)]
         for x0, y0, x1, y1 in skip:
             cmd += ["--skip", f"{x0},{y0},{x1},{y1}"]

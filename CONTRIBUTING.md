@@ -2,9 +2,9 @@
 
 Thanks for your interest in improving **kino-sleuth**. Follow these guidelines so the skill stays reliable, fast, honest about uncertainty, and legally clean for open-source distribution.
 
-## 1. Keep `vendor/geo-sleuth/` unmodified
+## 1. Keep `skills/kino-sleuth/vendor/geo-sleuth/` unmodified
 
-`vendor/geo-sleuth/` is a verbatim vendored copy of [Oldcircle/geo-sleuth](https://github.com/Oldcircle/geo-sleuth) (MIT). Improvements to general photo-geolocation tools (`board.py`, `intake.py`, `gsv.py`, `baidu_pano.py`, `terrain.py`, `pose.py`, region packs) belong upstream at `Oldcircle/geo-sleuth`, then pulled in via a clean vendor bump that updates `vendor/geo-sleuth/UPSTREAM_COMMIT` and `NOTICE.md`.
+`skills/kino-sleuth/vendor/geo-sleuth/` is a verbatim vendored copy of [Oldcircle/geo-sleuth](https://github.com/Oldcircle/geo-sleuth) (MIT). Improvements to general photo-geolocation tools (`board.py`, `intake.py`, `gsv.py`, `baidu_pano.py`, `terrain.py`, `pose.py`, region packs) belong upstream at `Oldcircle/geo-sleuth`, then pulled in via a clean vendor bump that updates `vendor/geo-sleuth/UPSTREAM_COMMIT` and `NOTICE.md`.
 
 ## 2. Changes to film-layer scripts (`scripts/`)
 
@@ -29,7 +29,7 @@ Every PR modifying a script in `scripts/` should include:
 Run these checks from inside `kino-sleuth/`:
 
 ```bash
-uv run tests/test_kino_sleuth.py
-uv run scripts/doctor.py
+uv run skills/kino-sleuth/tests/test_kino_sleuth.py
+uv run skills/kino-sleuth/scripts/doctor.py
 python3 -m py_compile scripts/*.py tools/*.py tests/*.py
 ```

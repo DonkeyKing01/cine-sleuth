@@ -14,6 +14,7 @@ import json
 import math
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -78,22 +79,120 @@ def fmt_date(d: str | None) -> str:
     return s
 
 
+_CJK_FONT_CANDIDATES = (
+    # Windows (Simplified/Traditional Chinese & Japanese)
+    "C:/Windows/Fonts/msyh.ttc", "C:/Windows/Fonts/msyh.ttf", "C:/Windows/Fonts/msyhbd.ttc",
+    "C:/Windows/Fonts/Deng.ttf", "C:/Windows/Fonts/simhei.ttf", "C:/Windows/Fonts/simsun.ttc",
+    # macOS
+    "/System/Library/Fonts/PingFang.ttc", "/System/Library/Fonts/STHeiti Medium.ttc",
+    "/System/Library/Fonts/Hiragino Sans GB.ttc", "/System/Library/Fonts/Supplemental/Songti.ttc",
+    # Linux (Debian/Ubuntu/Fedora/Arch CJK & fallback fonts)
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/google-noto-cjk/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/opentype/noto/NotoSansSC-Regular.otf",
+    "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
+    "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
+    "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+)
+
+
+def uv_bin() -> str:
+    """Locate uv even inside GUI agent harnesses (Codex, Cursor, Claude Desktop) with stripped PATH."""
+    found = shutil.which("uv")
+    if found:
+        return found
+    home = Path.home()
+    ext = ".exe" if sys.platform == "win32" else ""
+    for cand in (
+        home / ".local" / "bin" / f"uv{ext}",
+        home / ".cargo" / "bin" / f"uv{ext}",
+        Path(f"/opt/homebrew/bin/uv{ext}"),
+        Path(f"/usr/local/bin/uv{ext}"),
+    ):
+        if cand.is_file():
+            return str(cand)
+    return "uv"
+
+
+def _ascii_win_base(dirname: str) -> Path | None:
+    """Return a verified writable ASCII-only directory on Windows, or None."""
+    if sys.platform != "win32":
+        return None
+    pub = Path(os.environ.get("PUBLIC", r"C:\Users\Public"))
+    sysdrv = Path(os.environ.get("SystemDrive", "C:") + "\\")
+    candidates = [
+        pub / "Documents" / dirname,
+        pub / dirname,
+        sysdrv / "Temp" / dirname,
+    ]
+    for c in candidates:
+        if not str(c).isascii():
+            continue
+        try:
+            c.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryFile(dir=c):
+                pass
+            return c
+        except OSError:
+            continue
+    return None
+
+
 def cache_dir(name: str) -> Path:
-    """Cache root: .kino-cache/<name> in the working directory (KINO_CACHE overrides the root)."""
-    p = Path(os.environ.get("KINO_CACHE") or os.environ.get("CINE_CACHE") or ".kino-cache") / name
+    """Cache root: .kino-cache/<name> in cwd (or an ASCII-safe dir on Windows when cwd is non-ASCII)."""
+    env_root = os.environ.get("KINO_CACHE") or os.environ.get("CINE_CACHE")
+    if env_root:
+        root = Path(env_root)
+    elif sys.platform == "win32" and not str(Path.cwd()).isascii():
+        root = _ascii_win_base(".kino-cache") or Path(".kino-cache")
+    else:
+        root = Path(".kino-cache")
+    p = root / name
     p.mkdir(parents=True, exist_ok=True)
     return p
 
 
+def find_font_path() -> str | None:
+    """Return the first readable CJK/Unicode TrueType font path on this system (GEO_FONT overrides)."""
+    from PIL import ImageFont
+    win_dir = os.environ.get("WINDIR") or os.environ.get("SystemRoot")
+    extra = (f"{win_dir}/Fonts/msyh.ttc", f"{win_dir}/Fonts/msyh.ttf") if win_dir else ()
+    for p in (os.environ.get("GEO_FONT", "").strip(), *extra, *_CJK_FONT_CANDIDATES):
+        if not p:
+            continue
+        try:
+            ImageFont.truetype(p, 20)
+            return p
+        except Exception:  # noqa: BLE001
+            continue
+    return None
+
+
 def font(size: int):
-    """CJK-capable font, same lookup order as the vendored renderer (GEO_FONT overrides)."""
-    from baidu_pano import _font
-    return _font(size)
+    """Cross-platform CJK-capable font with scalable Pillow fallback so font.size is always available."""
+    from PIL import ImageFont
+    p = find_font_path()
+    if p:
+        try:
+            return ImageFont.truetype(p, size)
+        except Exception:  # noqa: BLE001
+            pass
+    try:
+        return ImageFont.load_default(size=size)
+    except TypeError:
+        return ImageFont.load_default()
 
 
 def utf8_env() -> dict[str, str]:
-    """Environment dict forcing UTF-8 stdio in child Python processes (prevents GBK errors on Windows)."""
-    return {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
+    """Environment dict forcing UTF-8 stdio and ASCII-safe GEO_CACHE on Chinese Windows working dirs."""
+    env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
+    if sys.platform == "win32" and not env.get("GEO_CACHE") and not str(Path.cwd()).isascii():
+        safe_geo = _ascii_win_base(".geo-cache")
+        if safe_geo is not None:
+            env["GEO_CACHE"] = str(safe_geo)
+    return env
 
 
 def win_curl_flags() -> list[str]:
@@ -185,23 +284,12 @@ def imwrite_unicode(path: str | Path, img, params: list[int] | None = None) -> b
 
 @contextmanager
 def temp_dir(prefix: str = "kino_"):
-    """TemporaryDirectory that prefers an ASCII-safe parent on Windows when TEMP contains non-ASCII chars."""
+    """TemporaryDirectory that prefers a verified writable ASCII parent on Windows when TEMP is non-ASCII."""
     base = None
-    if sys.platform == "win32":
-        default_tmp = tempfile.gettempdir()
-        if not default_tmp.isascii():
-            candidates = [
-                Path(os.environ.get("PUBLIC", r"C:\Users\Public")) / ".kino-tmp",
-                Path(os.environ.get("SystemDrive", "C:") + "\\") / "Temp" / ".kino-tmp",
-            ]
-            for c in candidates:
-                if str(c).isascii():
-                    try:
-                        c.mkdir(parents=True, exist_ok=True)
-                        base = str(c)
-                        break
-                    except OSError:
-                        continue
+    if sys.platform == "win32" and not tempfile.gettempdir().isascii():
+        safe = _ascii_win_base(".kino-tmp")
+        if safe is not None:
+            base = str(safe)
     with tempfile.TemporaryDirectory(prefix=prefix, dir=base) as d:
         yield d
 
@@ -211,7 +299,7 @@ def run_vendor(script: str, *args: str, check: bool = True, timeout: int = 900) 
     path = VENDOR_SCRIPTS / script
     if not path.exists():
         raise FileNotFoundError(f"vendored script missing: {path}")
-    cmd = ["uv", "run", str(path), *[str(a) for a in args]]
+    cmd = [uv_bin(), "run", str(path), *[str(a) for a in args]]
     return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
                           check=check, encoding="utf-8", errors="replace", env=utf8_env())
 
@@ -355,5 +443,5 @@ def normalize_pose(raw: dict | None) -> dict | None:
 
 
 __all__ = ["SKILL_DIR", "VENDOR", "VENDOR_SCRIPTS", "PROXY_HELP", "UA", "WIKI_UA", "cache_dir", "curl_args",
-           "urllib", "fetch_bytes", "fetch_bytes_safe", "fmt_date", "font", "http_file", "http_json", "http_text", "imread_unicode", "imwrite_unicode", "temp_dir", "utf8_env", "win_curl_flags", "is_mainland_china", "neg_coords",
+           "urllib", "fetch_bytes", "fetch_bytes_safe", "fmt_date", "font", "http_file", "http_json", "http_text", "imread_unicode", "imwrite_unicode", "find_font_path", "temp_dir", "utf8_env", "uv_bin", "win_curl_flags", "is_mainland_china", "neg_coords",
            "normalize_pose", "parse_latlon", "resolve_file", "resolve_proxy", "run_vendor", "vendor_commit"]

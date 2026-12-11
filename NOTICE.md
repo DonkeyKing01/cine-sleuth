@@ -5,12 +5,12 @@ Copyright (c) 2026 Oldcircle.
 
 ## What is vendored
 
-`vendor/geo-sleuth/` is an **unmodified copy** of `skills/geo-sleuth/` from the upstream repository at
+`skills/kino-sleuth/vendor/geo-sleuth/` is an **unmodified copy** of `skills/geo-sleuth/` from the upstream repository at
 
     commit 4f62919e0df45241148ccdd681bf51521a644534 (2026-12-02)
 
 plus the upstream `LICENSE` and a file `UPSTREAM_COMMIT` recording that commit. Nothing inside
-`vendor/geo-sleuth/` was edited; `diff -r` against a fresh clone of that commit is empty.
+`skills/kino-sleuth/vendor/geo-sleuth/` was edited; `diff -r` against a fresh clone of that commit is empty.
 
 ## What is new
 

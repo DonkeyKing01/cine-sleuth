@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["pillow", "numpy", "opencv-python-headless", "segno", "tzdata", "pytest"]
+# dependencies = ["pillow", "numpy", "opencv-python-headless", "segno", "tzdata", "pyyaml", "pytest"]
 # ///
 """Offline unit tests for kino-sleuth scripts (zero network required)."""
 from __future__ import annotations
@@ -192,7 +192,7 @@ def test_thennow_photo_mode_aligned(tmp_path: Path):
         [sys.executable, str(SCRIPTS / "thennow.py"), str(p_still),
          "--now-photo", str(p_now), "--now-date", "2026-05", "--now-source", "test photo",
          "--film-year", "1990", "--width", "640", "--out", str(out_json)],
-        capture_output=True, text=True, check=True,
+        capture_output=True, text=True, encoding="utf-8", errors="replace", env=_vendor.utf8_env(), check=True,
     )
     data = json.loads(out_json.read_text(encoding="utf-8"))
     assert data["mode"] == "reference-photo"
@@ -240,7 +240,7 @@ def test_card_dynamic_height_no_clipping(tmp_path: Path):
     out_jpg = tmp_path / "card.png"
     subprocess.run(
         [sys.executable, str(SCRIPTS / "card.py"), "--title", "长文本测试", "--notes", str(notes), "--out", str(out_jpg)],
-        capture_output=True, text=True, check=True,
+        capture_output=True, text=True, encoding="utf-8", errors="replace", env=_vendor.utf8_env(), check=True,
     )
     im = Image.open(out_jpg)
     assert im.format == "PNG" and im.size[1] > 2400, f"expected dynamic height > 2400, got {im.size}"
@@ -351,7 +351,7 @@ def test_pose_py_resection_bridge_and_english_card(tmp_path: Path):
     p_file.write_text(json.dumps(pose_json), encoding="utf-8")
     lt_file = tmp_path / "light.json"
     subprocess.run([sys.executable, str(SCRIPTS / "lightmatch.py"), "--pose", str(p_file), "--tz", "Europe/Paris",
-                    "--out", str(lt_file)], check=True, capture_output=True)
+                    "--out", str(lt_file)], check=True, capture_output=True, env=_vendor.utf8_env())
     lt = json.loads(lt_file.read_text(encoding="utf-8"))
     assert abs(lt["at"][0] - 48.8584) < 1e-4 and lt["heading"] == 135.0
 
@@ -410,7 +410,7 @@ def test_site_pin_with_look_toward_and_normalize(tmp_path: Path):
          "--source", "OSM 坐标 + 台铁实址",
          "--reason", "1989 年木栅栏已改建，且月台无街景车覆盖",
          "--out", str(site_file)],
-        check=True, capture_output=True, text=True,
+        check=True, capture_output=True, text=True, encoding="utf-8", errors="replace", env=_vendor.utf8_env(),
     )
     raw = json.loads(site_file.read_text(encoding="utf-8"))
     np_site = _vendor.normalize_pose(raw)
@@ -443,7 +443,7 @@ def test_lightmatch_heading_optional_for_site(tmp_path: Path):
     subprocess.run(
         [sys.executable, str(SCRIPTS / "lightmatch.py"), "--pose", str(site_file),
          "--tz", "Asia/Taipei", "--step-days", "30", "--out", str(lt_file)],
-        check=True, capture_output=True, text=True,
+        check=True, capture_output=True, text=True, encoding="utf-8", errors="replace", env=_vendor.utf8_env(),
     )
     lt = json.loads(lt_file.read_text(encoding="utf-8"))
     assert lt["heading"] is None and len(lt["days"]) >= 12 and lt["days"][0]["sunrise"]
@@ -452,7 +452,7 @@ def test_lightmatch_heading_optional_for_site(tmp_path: Path):
     bad = subprocess.run(
         [sys.executable, str(SCRIPTS / "lightmatch.py"), "--pose", str(site_file),
          "--sun-rel", "30", "--out", str(tmp_path / "bad.json")],
-        capture_output=True, text=True,
+        capture_output=True, text=True, encoding="utf-8", errors="replace", env=_vendor.utf8_env(),
     )
     assert bad.returncode != 0
 
@@ -476,7 +476,7 @@ def test_thennow_rejects_site_pose_with_guidance(tmp_path: Path):
     r = subprocess.run(
         [sys.executable, str(SCRIPTS / "thennow.py"), str(still_p), "--pose", str(site_p),
          "--out", str(tmp_path / "tn.json")],
-        capture_output=True, text=True,
+        capture_output=True, text=True, encoding="utf-8", errors="replace", env=_vendor.utf8_env(),
     )
     assert r.returncode != 0 and "--now-photo" in (r.stderr + r.stdout)
 
@@ -510,7 +510,7 @@ def test_card_site_level_renders_qr_and_respects_set_gate(tmp_path: Path):
     lt_file = tmp_path / "light.json"
     subprocess.run([sys.executable, str(SCRIPTS / "lightmatch.py"), "--pose", str(site_json),
                     "--tz", "Asia/Taipei", "--step-days", "30", "--out", str(lt_file)],
-                   check=True, capture_output=True)
+                   check=True, capture_output=True, env=_vendor.utf8_env())
 
     out_ok = tmp_path / "site_card.png"
     r1 = subprocess.run(
@@ -518,7 +518,7 @@ def test_card_site_level_renders_qr_and_respects_set_gate(tmp_path: Path):
          "--still", str(still_json), "--pose", str(align_json), "--site", str(site_json),
          "--light", str(lt_file), "--setgate", str(gate_loc),
          "--proxy", "http://127.0.0.1:1", "--out", str(out_ok)],
-        check=True, capture_output=True, text=True,
+        check=True, capture_output=True, text=True, encoding="utf-8", errors="replace", env=_vendor.utf8_env(),
     )
     assert "coords (site ±60m): 24.966780, 121.922520" in r1.stdout
     assert "位置: 中（场址）" in r1.stdout and "机位角度: 待微调" in r1.stdout
@@ -536,7 +536,7 @@ def test_card_site_level_renders_qr_and_respects_set_gate(tmp_path: Path):
         [sys.executable, str(SCRIPTS / "card.py"), "--title", "棚拍测试",
          "--still", str(still_json), "--site", str(site_json), "--setgate", str(gate_set),
          "--proxy", "http://127.0.0.1:1", "--out", str(out_blk)],
-        check=True, capture_output=True, text=True,
+        check=True, capture_output=True, text=True, encoding="utf-8", errors="replace", env=_vendor.utf8_env(),
     )
     assert "coords: withheld" in r2.stdout
 
@@ -552,7 +552,7 @@ def test_route_handles_site_stop_without_heading(tmp_path: Path):
     subprocess.run(
         [sys.executable, str(SCRIPTS / "route.py"), "--poses", str(p1), str(p2),
          "--names", "Station Road,Seaside Platform", "--out", str(out_r)],
-        check=True, capture_output=True, text=True,
+        check=True, capture_output=True, text=True, encoding="utf-8", errors="replace", env=_vendor.utf8_env(),
     )
     rt = json.loads(out_r.read_text(encoding="utf-8"))
     assert len(rt["stops"]) == 2 and rt["stops"][1]["source_kind"] == "site" and rt["stops"][1]["heading"] is None
@@ -595,23 +595,23 @@ def test_unicode_chinese_temp_path_end_to_end(tmp_path: Path):
     # Run still.py, thennow.py (--now-photo), lightmatch.py (--tz Asia/Hong_Kong), and card.py inside Chinese path
     still_dir = cdir / "清洗输出"
     subprocess.run([sys.executable, str(SCRIPTS / "still.py"), "clean", str(p_still), "--no-sub", "--out-dir", str(still_dir)],
-                   check=True, capture_output=True, text=True, encoding="utf-8", env=_vendor.utf8_env())
+                   check=True, capture_output=True, text=True, encoding="utf-8", errors="replace", env=_vendor.utf8_env())
     tn_json = cdir / "今昔.json"
     subprocess.run([sys.executable, str(SCRIPTS / "thennow.py"), str(still_dir / "frame.jpg"),
                     "--now-photo", str(p_now), "--now-date", "2026-05", "--now-source", "中文来源",
                     "--width", "480", "--out", str(tn_json)],
-                   check=True, capture_output=True, text=True, encoding="utf-8", env=_vendor.utf8_env())
+                   check=True, capture_output=True, text=True, encoding="utf-8", errors="replace", env=_vendor.utf8_env())
     assert (cdir / "thennow.png").exists()
     lt_json = cdir / "光照.json"
     subprocess.run([sys.executable, str(SCRIPTS / "lightmatch.py"), "--at", "22.2991,114.1728",
                     "--tz", "Asia/Hong_Kong", "--step-days", "40", "--out", str(lt_json)],
-                   check=True, capture_output=True, text=True, encoding="utf-8", env=_vendor.utf8_env())
+                   check=True, capture_output=True, text=True, encoding="utf-8", errors="replace", env=_vendor.utf8_env())
     card_png = cdir / "港片打卡卡.png"
     subprocess.run([sys.executable, str(SCRIPTS / "card.py"), "--title", "中文路径测试",
                     "--still", str(still_dir / "still.json"), "--site-at", "22.299072,114.172834",
                     "--site-source", "OSM 坐标", "--light", str(lt_json),
                     "--proxy", "http://127.0.0.1:1", "--out", str(card_png)],
-                   check=True, capture_output=True, text=True, encoding="utf-8", env=_vendor.utf8_env())
+                   check=True, capture_output=True, text=True, encoding="utf-8", errors="replace", env=_vendor.utf8_env())
     im_bgr = _vendor.imread_unicode(card_png)
     assert im_bgr is not None
     dec, _, _ = cv2.QRCodeDetector().detectAndDecode(im_bgr)
@@ -623,7 +623,7 @@ def test_lightmatch_tz_utc_offset_and_iana(tmp_path: Path):
         out = tmp_path / f"lt_{tz_arg.replace('/', '_').replace(':', '')}.json"
         subprocess.run([sys.executable, str(SCRIPTS / "lightmatch.py"), "--at", "22.2991,114.1728",
                         "--tz", tz_arg, "--step-days", "60", "--out", str(out)],
-                       check=True, capture_output=True, text=True, encoding="utf-8", env=_vendor.utf8_env())
+                       check=True, capture_output=True, text=True, encoding="utf-8", errors="replace", env=_vendor.utf8_env())
         d = json.loads(out.read_text(encoding="utf-8"))
         assert len(d["days"]) >= 6 and d["days"][0]["sunrise"]
 
@@ -633,6 +633,25 @@ def test_doctor_no_devnull_and_overpass_mirrors():
     assert "os.devnull" not in doc_src, "avoid -o os.devnull (-o nul) on Windows Git-Bash/MSYS curl"
     assert "OVERPASS_MIRRORS" in doc_src and "/api/interpreter" in doc_src
     assert "tz_check" in doc_src and '"tzdata"' in doc_src
+
+
+
+def test_single_skill_md_clean_layout_and_font_fallback():
+    import yaml
+    skill_root = SCRIPTS.parent
+    skill_mds = list(skill_root.rglob("SKILL.md"))
+    assert len(skill_mds) == 1 and skill_mds[0] == skill_root / "SKILL.md", f"unexpected nested SKILL.md: {skill_mds}"
+    assert not (skill_root / "vendor" / "geo-sleuth" / "SKILL.md").exists()
+    assert not (skill_root / "plugin.json").exists(), "plugin.json belongs at repo root, not inside installable skill dir"
+    assert not (skill_root / ".claude-plugin").exists()
+    text = (skill_root / "SKILL.md").read_text(encoding="utf-8")
+    fm = text.split("---", 2)[1]
+    meta = yaml.safe_load(fm)
+    assert meta["name"] == "kino-sleuth" and len(meta["description"]) <= 1024
+    oai = yaml.safe_load((skill_root / "agents" / "openai.yaml").read_text(encoding="utf-8"))
+    assert oai["interface"]["display_name"] == "Kino Sleuth"
+    f = _vendor.font(24)
+    assert hasattr(f, "size") or hasattr(f, "getbbox")
 
 
 if __name__ == "__main__":

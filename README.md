@@ -38,11 +38,15 @@
 
 ## Quick start
 
-Install the `kino-sleuth` folder into your agent's skills directory (see [Installation](#installation)), verify your setup once, and hand your agent a movie still:
+```bash
+npx skills add DonkeyKing01/kino-sleuth
+```
+
+Pick your agent(s) when prompted (Codex, Claude Code, Cursor, Gemini CLI, OpenCode, GitHub Copilot — see [Installation](#installation) for manual & Windows PowerShell steps). Verify once if you cloned the repo:
 
 ```bash
-uv run scripts/doctor.py --network     # check tools, browser, Wikipedia, Wikidata, GSV, Baidu & Esri
-uv run tests/test_kino_sleuth.py       # 34 offline unit tests (zero network required)
+uv run skills/kino-sleuth/scripts/doctor.py --network     # check tools, tzdata, browser, Wikipedia, Wikidata, GSV, Baidu, Esri & Overpass
+uv run skills/kino-sleuth/tests/test_kino_sleuth.py       # 35 offline unit tests (zero network required)
 ```
 
 Then ask your agent:
@@ -54,7 +58,7 @@ The agent reads `SKILL.md`, runs the scripts, and returns the filming place, cam
 ## Why kino-sleuth
 
 - **One movie still, one check-in card.** Hand your agent a scene you love; get back where to stand, the compass heading and 35 mm equivalent focal length, historical vs. latest street view, golden-hour lighting, and a scannable map QR code.
-- **Built directly on [Oldcircle/geo-sleuth](https://github.com/Oldcircle/geo-sleuth).** The complete upstream `geo-sleuth` skill is vendored unmodified under `vendor/geo-sleuth/`, supplying its evidence board, OSM corridors, DEM skylines, 3D landmark resection (`pose.py`), satellite tiles, and region packs beneath a dedicated cinema layer.
+- **Built directly on [Oldcircle/geo-sleuth](https://github.com/Oldcircle/geo-sleuth).** The upstream `geo-sleuth` runtime core (`scripts/`, `data/`, `regions/`, `references/`, MIT) is vendored under `skills/kino-sleuth/vendor/geo-sleuth/` (with upstream `SKILL.md` omitted so agent hosts register only `kino-sleuth`), supplying its evidence board, OSM corridors, DEM skylines, 3D landmark resection (`pose.py`), satellite tiles, and region packs beneath a dedicated cinema layer.
 - **Set-vs-location discipline.** `setgate.py` weighs Wikipedia/Wikidata production facts, frame cues, and today's geometry before printing any coordinate, cleanly separating real locations, studio sets, VFX, and hybrid scenes.
 - **Works across decades, colour grades, murals, and mainland China.** Both Google Street View (with legacy 2008–2013 tile-padding trimming) and Baidu Panoramas (local `qt=pdata` tile stitching + underground tunnel filtering) re-project locally. Fast RootSIFT + closed-form homography runs first; when age, dusk, snow, or new murals break pixel gradients, a lazy DINOv2 dense-patch RANSAC fallback steps in automatically.
 - **Goes beyond roads.** On rooftops, steps, parks, and overlooks where Street View cars cannot drive, `kino-sleuth` drops seamlessly into vendored `pose.py` 3D resection and `terrain.py` DEM skylines — or compares against modern ground photos via `thennow.py --now-photo`.
@@ -145,33 +149,58 @@ A 1.85 flat widescreen exterior from Hirokazu Kore-eda's *Our Little Sister* (�
 
 ## Installation
 
-### One-command install (recommended: Codex, Claude Code, Cursor, Gemini CLI, OpenCode)
+`kino-sleuth` is a standard single-skill [Agent Skill](https://agentskills.io) packaged under `skills/kino-sleuth/` (with `agents/openai.yaml` for Codex and no nested vendored `SKILL.md`, so every host displays a clean single **Kino Sleuth** entry).
+
+### One-command install (recommended)
 
 ```bash
-npx skills add DonkeyKing01/kino-sleuth -g -a codex -a claude-code -y
+# Six agents, user-wide:
+npx skills add DonkeyKing01/kino-sleuth -g -a claude-code -a codex -a cursor -a gemini-cli -a opencode -a github-copilot -y
+
+# Codex only (macOS / Linux / Windows PowerShell):
+npx skills add DonkeyKing01/kino-sleuth -g -a codex -y
 ```
 
-Install for Codex alone with `npx skills add DonkeyKing01/kino-sleuth -g -a codex -y`, or omit `-a` to pick interactively.
+### Claude Code plugin marketplace
 
-### Manual install
+```text
+/plugin marketplace add DonkeyKing01/kino-sleuth
+/plugin install kino-sleuth@kino-sleuth
+```
+
+### DeepSeek Harness
+
+```bash
+npx skills add DonkeyKing01/kino-sleuth --skill kino-sleuth --agent universal --yes
+```
+
+Add `--global` to install into `~/.agents/skills/kino-sleuth/` for all projects.
+
+### Manual install (copy `skills/kino-sleuth/`, not the repo root)
+
+> Always install only the `skills/kino-sleuth/` subfolder into your agent's skills directory (not the outer repository root containing `plugin.json`), so Codex and other hosts display a single clean **Kino Sleuth** skill without duplicate prefixes.
 
 **macOS / Linux:**
 
 ```bash
-git clone https://github.com/DonkeyKing01/kino-sleuth ~/.agents/skills/kino-sleuth
-mkdir -p ~/.claude/skills
-ln -s ~/.agents/skills/kino-sleuth ~/.claude/skills/kino-sleuth    # Claude Code
+git clone https://github.com/DonkeyKing01/kino-sleuth /tmp/kino-sleuth-repo
+mkdir -p ~/.agents/skills ~/.claude/skills
+rm -rf ~/.agents/skills/kino-sleuth
+cp -r /tmp/kino-sleuth-repo/skills/kino-sleuth ~/.agents/skills/kino-sleuth
+ln -sfn ~/.agents/skills/kino-sleuth ~/.claude/skills/kino-sleuth    # Claude Code
 ```
 
-**Windows (PowerShell — Codex & universal agents):**
+**Windows (PowerShell):**
 
 ```powershell
-git clone https://github.com/DonkeyKing01/kino-sleuth "$HOME\.agents\skills\kino-sleuth"
-# Legacy Codex folder (if your Codex build reads ~/.codex/skills):
-# git clone https://github.com/DonkeyKing01/kino-sleuth "$HOME\.codex\skills\kino-sleuth"
+git clone https://github.com/DonkeyKing01/kino-sleuth "$env:TEMP\kino-sleuth-repo"
+New-Item -ItemType Directory -Force "$HOME\.agents\skills" | Out-Null
+Remove-Item -Recurse -Force "$HOME\.agents\skills\kino-sleuth" -ErrorAction SilentlyContinue
+Copy-Item -Recurse "$env:TEMP\kino-sleuth-repo\skills\kino-sleuth" "$HOME\.agents\skills\kino-sleuth"
+# If your Codex build reads ~/.codex/skills instead of ~/.agents/skills:
+# Remove-Item -Recurse -Force "$HOME\.codex\skills\kino-sleuth" -ErrorAction SilentlyContinue
+# Copy-Item -Recurse "$env:TEMP\kino-sleuth-repo\skills\kino-sleuth" "$HOME\.codex\skills\kino-sleuth"
 ```
-
-Keep the complete `kino-sleuth/` folder intact, including `agents/`, `vendor/geo-sleuth/`, `scripts/`, `references/`, and `tests/`.
 
 | Agent | User-level skills dir | Project-level skills dir |
 |---|---|---|
@@ -232,9 +261,9 @@ flowchart LR
 | Multi-still walking itinerary with unverified-pose filtering, adaptive satellite wedges, Google Maps & Amap links | `route.py` |
 | End-to-end runner (`tools/run_case.sh`) and seeded random-still validation harness (`tools/random_stills.py`) | `tools/` |
 
-### Vendored `geo-sleuth` core (`vendor/geo-sleuth/`)
+### Vendored `geo-sleuth` core (`skills/kino-sleuth/vendor/geo-sleuth/`)
 
-Unmodified copy of [`Oldcircle/geo-sleuth`](https://github.com/Oldcircle/geo-sleuth) (`commit 4f62919`), supplying 20+ core geolocation tools: `intake.py`, `ocr.py`, `revimg.py`, `board.py`, `clues.py`, `regions.py`, `poi.py`, `gazetteer.py`, `osm.py`, `tiles.py`, `sat_scan.py`, `gsv.py`, `baidu_pano.py`, `match.py`, `sun.py`, `terrain.py`, `pose.py`, `geo.py`, `evidence.py`.
+Vendored runtime core of [`Oldcircle/geo-sleuth`](https://github.com/Oldcircle/geo-sleuth) (`commit 4f62919`, MIT; upstream `SKILL.md` omitted so agent hosts register only `kino-sleuth`), supplying 20+ core geolocation tools: `intake.py`, `ocr.py`, `revimg.py`, `board.py`, `clues.py`, `regions.py`, `poi.py`, `gazetteer.py`, `osm.py`, `tiles.py`, `sat_scan.py`, `gsv.py`, `baidu_pano.py`, `match.py`, `sun.py`, `terrain.py`, `pose.py`, `geo.py`, `evidence.py`.
 
 ## Benchmarks
 
@@ -263,7 +292,7 @@ Before adding the lazy DINOv2 fallback, legacy GSV padding trim, Baidu tunnel fi
 |---|---|---|
 | Baidu local tile solver (`qt=pdata`) | Shanghai North Suzhou Creek Rd truth `100°/0°/60°` & `250°/+5°/45°` | Recovered **`100°/0°/60°`** (1,347 inl, 28.7 s) & **`251°/+4°/45°`** (1,432 inl, 30.8 s) |
 | Legacy 2008 GSV padding trim | May 2008 Chicago pano `240w8twzjMypFFbNHBIYUQ` (`3328×1664` in `4096×2048`) | North calibration inliers **242 → 1,646** (6.8×); zero black `zoom=4` renders |
-| Offline test suite | `uv run tests/test_kino_sleuth.py` (clean-room directory) | **34 / 34 passed** (~3 s, zero network, includes Chinese Windows temp-path, `tzdata`, Codex metadata & QR tests) |
+| Offline test suite | `uv run skills/kino-sleuth/tests/test_kino_sleuth.py` (clean-room directory) | **35 / 35 passed** (~3 s, zero network, includes Chinese Windows temp-path, `tzdata`, Codex metadata & QR tests) |
 | Cross-hemisphere & HK/CN routing | Sydney `-33.8568,151.2153`, Hong Kong → GSV + Google QR, Shanghai → Baidu + dual Amap/Google QR | All passed cleanly |
 
 ## Requirements and setup
@@ -272,12 +301,12 @@ Before adding the lazy DINOv2 fallback, legacy GSV padding trim, Baidu tunnel fi
 - **Reverse image search**: local Google Chrome, with automatic fallback to Playwright Chromium (`uvx playwright install chromium`; Linux: `uvx playwright install --with-deps chromium`).
 - **DINOv2 fallback (`_dino.py`)**: runs on CUDA → MPS → CPU (`GEO_DEVICE=cpu|cuda|mps` overrides). Loaded lazily only when RootSIFT falls below 15 inliers; pass `--matcher sift` to keep runs purely lightweight. Shares `~/.cache/huggingface` with vendored `match.py`.
 
-Run setup diagnostics and offline tests from inside `kino-sleuth/`:
+Run setup diagnostics and offline tests from the repository root (or inside `skills/kino-sleuth/`):
 
 ```bash
-uv run scripts/doctor.py
-uv run scripts/doctor.py --network
-uv run tests/test_kino_sleuth.py
+uv run skills/kino-sleuth/scripts/doctor.py
+uv run skills/kino-sleuth/scripts/doctor.py --network
+uv run skills/kino-sleuth/tests/test_kino_sleuth.py
 ```
 
 ### Troubleshooting
@@ -300,11 +329,11 @@ uv run tests/test_kino_sleuth.py
 
 ## Contributing
 
-Issues and pull requests are welcome — see [`CONTRIBUTING.md`](CONTRIBUTING.md). Keep `vendor/geo-sleuth/` unmodified (upstream fixes belong at [Oldcircle/geo-sleuth](https://github.com/Oldcircle/geo-sleuth)) and verify every change with `uv run tests/test_kino_sleuth.py`.
+Issues and pull requests are welcome — see [`CONTRIBUTING.md`](CONTRIBUTING.md). Keep `skills/kino-sleuth/vendor/geo-sleuth/` unmodified (upstream fixes belong at [Oldcircle/geo-sleuth](https://github.com/Oldcircle/geo-sleuth)) and verify every change with `uv run skills/kino-sleuth/tests/test_kino_sleuth.py`.
 
 ## Acknowledgements
 
-- **[`Oldcircle/geo-sleuth`](https://github.com/Oldcircle/geo-sleuth)** (MIT License, Copyright © 2026 Oldcircle) — the foundational photo-geolocation agent skill that `kino-sleuth` is built upon. Its complete core (`board.py`, `intake.py`, `gsv.py`, `baidu_pano.py`, `tiles.py`, `sun.py`, `terrain.py`, `pose.py`, `osm.py`, `sat_scan.py`, `match.py`, and region packs) is vendored unmodified under `vendor/geo-sleuth/`. See [`NOTICE.md`](NOTICE.md).
+- **[`Oldcircle/geo-sleuth`](https://github.com/Oldcircle/geo-sleuth)** (MIT License, Copyright © 2026 Oldcircle) — the foundational photo-geolocation agent skill that `kino-sleuth` is built upon. Its complete core (`board.py`, `intake.py`, `gsv.py`, `baidu_pano.py`, `tiles.py`, `sun.py`, `terrain.py`, `pose.py`, `osm.py`, `sat_scan.py`, `match.py`, and region packs) is vendored unmodified under `skills/kino-sleuth/vendor/geo-sleuth/`. See [`NOTICE.md`](NOTICE.md).
 - **Wikipedia & Wikidata** contributors (CC BY-SA 4.0 / CC0) for film production facts and filming-location records.
 - **OpenStreetMap** contributors (ODbL), **AWS Terrain Tiles**, and **Esri World Imagery** for open geographic context, elevation data, and fallback satellite tiles.
 - **Meta AI (DINOv2)** and **OpenAI (CLIP)** for open vision backbones.

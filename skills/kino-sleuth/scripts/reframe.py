@@ -236,7 +236,7 @@ def fetch_baidu_sdata(pid: str, proxy: str | None, cache: Path) -> dict:
             return json.loads(f.read_text(encoding="utf-8"))
         except ValueError:
             f.unlink(missing_ok=True)
-    raw = _vendor.fetch_bytes(BAIDU_SDATA.format(id=pid), proxy, timeout=20)
+    raw = _vendor.fetch_bytes_safe(BAIDU_SDATA.format(id=pid), proxy, timeout=20)
     c = json.loads(raw.decode("utf-8", "replace"))["content"][0]
     f.write_text(json.dumps(c, ensure_ascii=False), encoding="utf-8")
     return c
@@ -266,7 +266,7 @@ def fetch_baidu_equirect(pid: str, zoom: int, sdata: dict, proxy: str | None, ca
         if not (p.exists() and p.stat().st_size > 500):
             for _ in range(2):
                 try:
-                    data = _vendor.fetch_bytes(BAIDU_TILE.format(id=pid, r=r, c=c, z=z), proxy, timeout=20)
+                    data = _vendor.fetch_bytes_safe(BAIDU_TILE.format(id=pid, r=r, c=c, z=z), proxy, timeout=20)
                     if len(data) > 500:
                         p.write_bytes(data)
                         break
@@ -1102,7 +1102,7 @@ def _run_dino_rank(still_path: Path, skip: list[tuple[float, float, float, float
         meta_path = tdir / "views.json"
         out_path = tdir / "dino_rank.json"
         meta_path.write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
-        cmd = ["uv", "run", str(dino_script), "rank-views",
+        cmd = [_vendor.uv_bin(), "run", str(dino_script), "rank-views",
                "--still", str(still_path), "--views-json", str(meta_path),
                "--top", str(top), "--out", str(out_path)]
         for x0, y0, x1, y1 in skip:
@@ -1139,7 +1139,7 @@ def _run_dino_pairs(still_path: Path, skip: list[tuple[float, float, float, floa
         tjson = tdir / "targets.json"
         out_path = tdir / "pairs.json"
         tjson.write_text(json.dumps(targets), encoding="utf-8")
-        cmd = ["uv", "run", str(dino_script), "align-pairs",
+        cmd = [_vendor.uv_bin(), "run", str(dino_script), "align-pairs",
                "--still", str(still_path), "--targets-json", str(tjson), "--out", str(out_path)]
         for x0, y0, x1, y1 in skip:
             cmd += ["--skip", f"{x0},{y0},{x1},{y1}"]

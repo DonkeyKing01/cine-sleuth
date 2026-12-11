@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["playwright", "tzdata"]
+# dependencies = ["playwright", "tzdata", "pillow"]
 # ///
 """Check kino-sleuth setup without uploading stills or downloading ML models.
 
@@ -75,9 +75,8 @@ def _http_status(url: str, ua: str, proxy: str | None, timeout: int = 12) -> tup
         tail = (r.stdout or b"").rsplit(b"\n", 1)[-1].decode("ascii", "ignore").strip()
         if r.returncode == 0 and tail.isdigit():
             code = int(tail)
-            if 200 <= code < 400:
-                return code, "curl", ""
-            curl_note = f"HTTP {code}"
+            # Server responded cleanly over TLS; return status directly without double-hitting via urllib
+            return code, "curl", ("" if 200 <= code < 400 else f"HTTP {code}")
         else:
             curl_note = f"curl exit {r.returncode}"
     except (OSError, subprocess.TimeoutExpired):
@@ -122,6 +121,8 @@ def probe_overpass(proxy: str | None) -> dict:
 
 
 def probe_gsv(proxy: str | None) -> dict:
+    body = ""
+    curl_rc = -1
     try:
         r = subprocess.run(
             ["curl", "-q", "-sS", "--max-time", "12", *_vendor.win_curl_flags(), *curl_args(proxy), "-X", "POST",
@@ -129,10 +130,28 @@ def probe_gsv(proxy: str | None) -> dict:
              "--data", GSV_META_BODY, GSV_META_URL],
             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=15,
         )
-        if r.returncode:
-            return check("Google Street View", "WARN", f"Connection failed (curl exit {r.returncode}).",
-                         "Outside mainland China, check network/proxy; inside mainland China, Baidu panoramas are used.")
-        pano = json.loads(r.stdout)[1][1][1]
+        curl_rc = r.returncode
+        if curl_rc == 0:
+            body = r.stdout
+    except Exception:  # noqa: BLE001
+        pass
+    if not body:
+        # OpenSSL urllib fallback (handles Windows 10 Schannel TLS/CRL errors)
+        try:
+            val = resolve_proxy(proxy)
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({"http": val, "https": val} if val else {}))
+            req = urllib.request.Request(
+                GSV_META_URL, data=GSV_META_BODY.encode("utf-8"),
+                headers={"content-type": "application/json+protobuf", "x-user-agent": "grpc-web-javascript/0.1", "User-Agent": _vendor.UA},
+            )
+            with opener.open(req, timeout=12) as resp:
+                body = resp.read().decode("utf-8", "replace")
+        except Exception:  # noqa: BLE001
+            if curl_rc > 0:
+                return check("Google Street View", "WARN", f"Connection failed (curl exit {curl_rc}).",
+                             "Outside mainland China, check network/proxy; inside mainland China, Baidu panoramas are used.")
+    try:
+        pano = json.loads(body)[1][1][1]
         if pano:
             return check("Google Street View", "PASS", f"Metadata reachable (sample pano {pano[:8]}…).")
     except Exception:  # noqa: BLE001
@@ -187,8 +206,9 @@ def main() -> None:
     results = [
         check("Python", "PASS" if sys.version_info >= (3, 10) else "FAIL", platform.python_version(),
               "Install Python 3.10+."),
-        check("uv", "PASS" if shutil.which("uv") else "FAIL",
-              "Available." if shutil.which("uv") else "Missing.", "Install uv from https://docs.astral.sh/uv/."),
+        check("uv", "PASS" if (shutil.which("uv") or Path(_vendor.uv_bin()).is_file()) else "FAIL",
+              f"Available ({_vendor.uv_bin()})." if (shutil.which("uv") or Path(_vendor.uv_bin()).is_file()) else "Missing.",
+              "Install uv from https://docs.astral.sh/uv/."),
         check("curl", "PASS" if shutil.which("curl") else "FAIL",
               "Available." if shutil.which("curl") else "Missing.", "Install curl and ensure it is on PATH."),
         tz_check(),
@@ -200,7 +220,7 @@ def main() -> None:
     except OSError as e:
         results.append(check("Working directory", "FAIL", f"Not writable: {e}", "Run from a writable directory."))
 
-    v_ok = (_vendor.VENDOR / "SKILL.md").exists() and (_vendor.VENDOR_SCRIPTS / "intake.py").exists()
+    v_ok = (_vendor.VENDOR / "LICENSE").exists() and (_vendor.VENDOR_SCRIPTS / "intake.py").exists()
     results.append(check("Vendored geo-sleuth", "PASS" if v_ok else "FAIL",
                          f"Intact at vendor/geo-sleuth/ (commit {_vendor.vendor_commit()[:10]})." if v_ok else "Missing files.",
                          "Keep the full kino-sleuth folder including vendor/geo-sleuth/."))
@@ -208,6 +228,17 @@ def main() -> None:
     missing = [s for s in req_scripts if not (Path(__file__).resolve().parent / s).exists()]
     results.append(check("kino-sleuth scripts", "PASS" if not missing else "FAIL",
                          f"All {len(req_scripts)} film-layer scripts present." if not missing else f"Missing: {', '.join(missing)}"))
+    skill_mds = [p for p in _vendor.SKILL_DIR.rglob("SKILL.md")]
+    oai_ok = (_vendor.SKILL_DIR / "agents" / "openai.yaml").exists()
+    results.append(check("Skill package layout",
+                         "PASS" if len(skill_mds) == 1 and oai_ok else "WARN",
+                         f"Single SKILL.md + agents/openai.yaml." if len(skill_mds) == 1 and oai_ok
+                         else f"Found {len(skill_mds)} SKILL.md file(s); openai.yaml={oai_ok}.",
+                         "Keep only skills/kino-sleuth/SKILL.md so Codex/hosts never detect nested vendored skills."))
+    fp = _vendor.find_font_path()
+    results.append(check("CJK / card font", "PASS" if fp else "WARN",
+                         f"Using {Path(fp).name}." if fp else "No CJK TrueType font found; falling back to Pillow default.",
+                         "Install Noto Sans CJK (Linux) or set GEO_FONT=/path/to/font.ttc for Chinese cards."))
 
     proxy = resolve_proxy(args.proxy)
     results.append(check("Connection mode", "PASS", f"Using proxy {proxy}." if proxy else "Using direct connection."))

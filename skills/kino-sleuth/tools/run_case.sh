@@ -15,6 +15,7 @@ CASE="$1"; AT="$2"; YEAR="$3"; RADIUS="${4:-60}"; HEADING="${5:-}"; SPREAD="${6:
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 S="$HERE/scripts"
 STILL="$CASE/still/frame.jpg"
+PY_BIN="$(command -v python3 || command -v python || echo "uv run python")"
 
 ALIGN=("$S/reframe.py" align "$STILL" --at "$AT" --radius "$RADIUS" --film-year "$YEAR"
        --still-json "$CASE/still/still.json" --out "$CASE/align.json")
@@ -38,7 +39,7 @@ uv run "$S/thennow.py" "$STILL" --pose "$CASE/align.json" --film-year "$YEAR" --
 
 echo "== light"
 LIGHT=("$S/lightmatch.py" --out "$CASE/light.json")
-POSE_OK="$(python3 -c 'import json,sys; b=json.load(open(sys.argv[1])).get("best",{}); print(1 if b.get("inliers",0)>=15 or b.get("semantic_locked") else 0)' "$CASE/align.json" 2>/dev/null || echo 0)"
+POSE_OK="$($PY_BIN -c 'import json,sys; b=json.load(open(sys.argv[1])).get("best",{}); print(1 if b.get("inliers",0)>=15 or b.get("semantic_locked") else 0)' "$CASE/align.json" 2>/dev/null || echo 0)"
 if [ "$POSE_OK" = "1" ]; then
   LIGHT+=(--pose "$CASE/align.json")
 elif [ -f "$CASE/site.json" ]; then
@@ -59,7 +60,7 @@ echo "== card"
 CARD=("$S/card.py" --film "$CASE/film.json" --still "$CASE/still/still.json" --pose "$CASE/align.json"
       --light "$CASE/light.json" --setgate "$CASE/setgate.json" --out "$CASE/card.png")
 [ -f "$CASE/site.json" ] && CARD+=(--site "$CASE/site.json")
-if [ -f "$CASE/thennow.json" ] && python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if not d.get("error") else 1)' "$CASE/thennow.json" 2>/dev/null; then
+if [ -f "$CASE/thennow.json" ] && $PY_BIN -c 'import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if not d.get("error") else 1)' "$CASE/thennow.json" 2>/dev/null; then
   CARD+=(--thennow "$CASE/thennow.json")
 fi
 [ -f "$CASE/notes.md" ] && CARD+=(--notes "$CASE/notes.md")

@@ -38,11 +38,15 @@
 
 ## 快速开始
 
-把 `kino-sleuth` 文件夹放入你的 Agent 技能目录（见[安装](#安装)），先跑一次环境自检与离线测试：
+```bash
+npx skills add DonkeyKing01/kino-sleuth
+```
+
+按提示选择目标 Agent（支持 Codex、Claude Code、Cursor、Gemini CLI、OpenCode、GitHub Copilot，手动与 Windows PowerShell 安装见[安装](#安装)）。若克隆了源码仓库，可先跑一次自检与测试：
 
 ```bash
-uv run scripts/doctor.py --network     # 检查本地工具、浏览器与 Wikipedia/Wikidata/GSV/百度/Esri 连通性
-uv run tests/test_kino_sleuth.py       # 34 项离线单元测试（无需联网）
+uv run skills/kino-sleuth/scripts/doctor.py --network     # 检查本地工具、tzdata、浏览器及各公网端点连通性
+uv run skills/kino-sleuth/tests/test_kino_sleuth.py       # 35 项离线单元测试（无需联网）
 ```
 
 然后把你截图的电影画面交给 Agent，直接说：
@@ -54,7 +58,7 @@ Agent 会读取 `SKILL.md` 并串联全部脚本，返回精确坐标（WGS84）
 ## 为什么做 kino-sleuth
 
 - **一张剧照，一张经得起核对的打卡卡。** 给出站位建议、朝向罗盘、35 mm 等效焦段、历史 vs 最新街景对照、黄金时刻与扫码导航。
-- **站在 [`Oldcircle/geo-sleuth`](https://github.com/Oldcircle/geo-sleuth) 的肩膀上。** 原版 `geo-sleuth` 以零修改方式完整保存在 `vendor/geo-sleuth/` 中，直接继承其证据盘、OSM 路网走廊、DEM 山脊天际线、三维控点反解（`pose.py`）、卫星瓦片和地区包能力，在其上叠加专门面向电影剧照的推理与打卡工作流。
+- **站在 [`Oldcircle/geo-sleuth`](https://github.com/Oldcircle/geo-sleuth) 的肩膀上。** 内置原版 `geo-sleuth` 完整运行核心（`scripts/`、`data/`、`regions/`、`references/` 与 MIT 协议保存在 `skills/kino-sleuth/vendor/geo-sleuth/`，省略其 `SKILL.md` 以确保各宿主只显示单个 `kino-sleuth` 技能），直接继承其证据盘、OSM 路网走廊、DEM 山脊天际线、三维控点反解（`pose.py`）、卫星瓦片和地区包能力。
 - **先过实景/棚拍闸门，再谈打卡。** `setgate.py` 综合影片制作记录、画面线索与今日几何，区分实景、棚拍、特效与混合镜头，避免把影迷导去摄影棚或已被拆除的片场。
 - **跨越年代、调色、涂鸦与国内外双街景体系。** Google 街景（自动裁剪 2008–2013 老式相机黑边并降级空层级）与百度全景（`qt=pdata` 本地瓦片拼接 + 过滤地下隧道）均本地重投影；常规场景靠 RootSIFT + 闭式单应性秒级锁定，跨年代、黄昏、雪景或涂鸦改造场景自动拉起按需 DINOv2 稠密 Patch 几何对齐。
 - **走出马路，覆盖天台与观景台。** 街景车上不去的 25 楼天台、步道阶梯与山海远景，无缝衔接内置 `pose.py` 三维控点反解与 `terrain.py` 山脊天际线叠图，或使用 `thennow.py --now-photo` 与现代实拍图对照。
@@ -145,33 +149,58 @@ Agent 会读取 `SKILL.md` 并串联全部脚本，返回精确坐标（WGS84）
 
 ## 安装
 
-### 一键安装（推荐：Codex / Claude Code / Cursor / Gemini CLI / OpenCode）
+`kino-sleuth` 采用标准单技能目录 `skills/kino-sleuth/` 组织（内置 Codex 所需的 `agents/openai.yaml`，仓库全目录仅保留唯一 `SKILL.md`），各 Agent 宿主中均只显示一个干净的 **Kino Sleuth** 条目。
+
+### 一键安装（推荐）
 
 ```bash
-npx skills add DonkeyKing01/kino-sleuth -g -a codex -a claude-code -y
+# 一键安装到六大主流 Agent：
+npx skills add DonkeyKing01/kino-sleuth -g -a claude-code -a codex -a cursor -a gemini-cli -a opencode -a github-copilot -y
+
+# 仅安装到 Codex（macOS / Linux / Windows PowerShell 通用）：
+npx skills add DonkeyKing01/kino-sleuth -g -a codex -y
 ```
 
-仅装到 Codex 可运行 `npx skills add DonkeyKing01/kino-sleuth -g -a codex -y`，省略 `-a` 则交互式选择目标 Agent。
+### Claude Code 插件市场
 
-### 手动安装
+```text
+/plugin marketplace add DonkeyKing01/kino-sleuth
+/plugin install kino-sleuth@kino-sleuth
+```
+
+### DeepSeek Harness
+
+```bash
+npx skills add DonkeyKing01/kino-sleuth --skill kino-sleuth --agent universal --yes
+```
+
+加 `--global` 可全局安装到 `~/.agents/skills/kino-sleuth/`。
+
+### 手动安装（仅复制 `skills/kino-sleuth/` 子目录）
+
+> 请将仓库内的 `skills/kino-sleuth/` 子目录复制到技能目录，不要把包含 `plugin.json` 的外层仓库根目录直接放进技能目录，否则 Codex 等宿主会显示重复前缀。
 
 **macOS / Linux：**
 
 ```bash
-git clone https://github.com/DonkeyKing01/kino-sleuth ~/.agents/skills/kino-sleuth
-mkdir -p ~/.claude/skills
-ln -s ~/.agents/skills/kino-sleuth ~/.claude/skills/kino-sleuth    # Claude Code
+git clone https://github.com/DonkeyKing01/kino-sleuth /tmp/kino-sleuth-repo
+mkdir -p ~/.agents/skills ~/.claude/skills
+rm -rf ~/.agents/skills/kino-sleuth
+cp -r /tmp/kino-sleuth-repo/skills/kino-sleuth ~/.agents/skills/kino-sleuth
+ln -sfn ~/.agents/skills/kino-sleuth ~/.claude/skills/kino-sleuth    # Claude Code
 ```
 
-**Windows（PowerShell，Codex 与通用 Agent）：**
+**Windows（PowerShell）：**
 
 ```powershell
-git clone https://github.com/DonkeyKing01/kino-sleuth "$HOME\.agents\skills\kino-sleuth"
-# 若本机 Codex 版本读取 ~/.codex/skills：
-# git clone https://github.com/DonkeyKing01/kino-sleuth "$HOME\.codex\skills\kino-sleuth"
+git clone https://github.com/DonkeyKing01/kino-sleuth "$env:TEMP\kino-sleuth-repo"
+New-Item -ItemType Directory -Force "$HOME\.agents\skills" | Out-Null
+Remove-Item -Recurse -Force "$HOME\.agents\skills\kino-sleuth" -ErrorAction SilentlyContinue
+Copy-Item -Recurse "$env:TEMP\kino-sleuth-repo\skills\kino-sleuth" "$HOME\.agents\skills\kino-sleuth"
+# 若本机 Codex 读取 ~/.codex/skills：
+# Remove-Item -Recurse -Force "$HOME\.codex\skills\kino-sleuth" -ErrorAction SilentlyContinue
+# Copy-Item -Recurse "$env:TEMP\kino-sleuth-repo\skills\kino-sleuth" "$HOME\.codex\skills\kino-sleuth"
 ```
-
-请保留完整 `kino-sleuth/` 目录（包含 `agents/`、`vendor/geo-sleuth/`、`scripts/`、`references/` 和 `tests/`）。
 
 | Agent | 用户级技能目录 | 项目级技能目录 |
 |---|---|---|
@@ -232,9 +261,9 @@ flowchart LR
 | 多剧照步行行程规划（过滤未验证位姿、自适应视野扇形、谷歌 + 高德导航链接） | `route.py` |
 | 一键串跑脚本（`tools/run_case.sh`）与种子随机抽帧验证工具（`tools/random_stills.py`） | `tools/` |
 
-### 内置上游 `geo-sleuth` 核心（`vendor/geo-sleuth/`）
+### 内置上游 `geo-sleuth` 核心（`skills/kino-sleuth/vendor/geo-sleuth/`）
 
-完整零修改内置 [`Oldcircle/geo-sleuth`](https://github.com/Oldcircle/geo-sleuth)（`commit 4f62919`），提供 20 余个通用地理定位脚本：`intake.py`、`ocr.py`、`revimg.py`、`board.py`、`clues.py`、`regions.py`、`poi.py`、`gazetteer.py`、`osm.py`、`tiles.py`、`sat_scan.py`、`gsv.py`、`baidu_pano.py`、`match.py`、`sun.py`、`terrain.py`、`pose.py`、`geo.py`、`evidence.py`。
+内置 [`Oldcircle/geo-sleuth`](https://github.com/Oldcircle/geo-sleuth)（`commit 4f62919`，MIT）的完整运行核心（移除其 `SKILL.md` 以确保宿主只注册单个 `kino-sleuth` 技能），提供 20 余个通用地理定位脚本：`intake.py`、`ocr.py`、`revimg.py`、`board.py`、`clues.py`、`regions.py`、`poi.py`、`gazetteer.py`、`osm.py`、`tiles.py`、`sat_scan.py`、`gsv.py`、`baidu_pano.py`、`match.py`、`sun.py`、`terrain.py`、`pose.py`、`geo.py`、`evidence.py`。
 
 ## 基准测试
 
@@ -263,7 +292,7 @@ flowchart LR
 |---|---|---|
 | 百度本地瓦片求解（`qt=pdata`） | 上海北苏州路真值 `100°/0°/60°` 与 `250°/+5°/45°` | 恢复 **`100°/0°/60°`**（1,347 内点，28.7 s）与 **`251°/+4°/45°`**（1,432 内点，30.8 s） |
 | 老式 2008 GSV 黑边裁剪 | 2008-05 芝加哥全景 `240w8twzjMypFFbNHBIYUQ`（`3328×1664` 填于 `4096×2048`） | 正北校准内点 **242 → 1,646**（6.8×），彻底消除 `zoom=4` 黑图 |
-| 离线单元测试 | 隔离目录单命令 `uv run tests/test_kino_sleuth.py` | **34 / 34 通过**（~3 s，含中文临时路径、`tzdata`、Codex 元数据与二维码解码实测） |
+| 离线单元测试 | 隔离目录单命令 `uv run skills/kino-sleuth/tests/test_kino_sleuth.py` | **35 / 35 通过**（~3 s，含中文临时路径、`tzdata`、Codex 元数据与二维码解码实测） |
 | 跨半球与港澳台路由 | 悉尼 `-33.8568,151.2153`、香港走 GSV + Google 单码、上海走百度 + 高德/Google 双码 | 全部通过 |
 
 ## 环境要求
@@ -272,12 +301,12 @@ flowchart LR
 - **以图搜图**：优先使用本机 Google Chrome，失败自动回退 Playwright Chromium（`uvx playwright install chromium`；Linux 加 `--with-deps`）。
 - **DINOv2 兜底（`_dino.py`）**：自动选用 CUDA → MPS → CPU（`GEO_DEVICE=cpu|cuda|mps` 可指定）。仅在 RootSIFT 低于 15 内点时按需加载，传 `--matcher sift` 可全程零 PyTorch 运行；权重与 vendored `match.py` 共用 `~/.cache/huggingface`。
 
-在 `kino-sleuth/` 目录内运行自检与测试：
+在仓库根目录运行自检与测试（安装后则对应技能目录下的 `scripts/doctor.py`）：
 
 ```bash
-uv run scripts/doctor.py
-uv run scripts/doctor.py --network
-uv run tests/test_kino_sleuth.py
+uv run skills/kino-sleuth/scripts/doctor.py
+uv run skills/kino-sleuth/scripts/doctor.py --network
+uv run skills/kino-sleuth/tests/test_kino_sleuth.py
 ```
 
 ### 常见排错
@@ -300,11 +329,11 @@ uv run tests/test_kino_sleuth.py
 
 ## 参与贡献
 
-欢迎提交 Issue 和 Pull Request，详规见 [`CONTRIBUTING.md`](CONTRIBUTING.md)。请保持 `vendor/geo-sleuth/` 零修改（上游通用能力改进请优先提交给 [Oldcircle/geo-sleuth](https://github.com/Oldcircle/geo-sleuth)），提交前确保 `uv run tests/test_kino_sleuth.py` 全部通过。
+欢迎提交 Issue 和 Pull Request，详规见 [`CONTRIBUTING.md`](CONTRIBUTING.md)。请保持 `skills/kino-sleuth/vendor/geo-sleuth/` 零修改（上游通用能力改进请优先提交给 [Oldcircle/geo-sleuth](https://github.com/Oldcircle/geo-sleuth)），提交前确保 `uv run skills/kino-sleuth/tests/test_kino_sleuth.py` 全部通过。
 
 ## 致谢
 
-- **特别致谢 [`Oldcircle/geo-sleuth`](https://github.com/Oldcircle/geo-sleuth)**（MIT 许可证，Copyright © 2026 Oldcircle）—— `kino-sleuth` 的底层基座。原项目完整的地理定位核心（`board.py`、`intake.py`、`gsv.py`、`baidu_pano.py`、`tiles.py`、`sun.py`、`terrain.py`、`pose.py`、`osm.py`、`sat_scan.py`、`match.py` 及地区包）均以未修改副本内置于 `vendor/geo-sleuth/`。详见 [`NOTICE.md`](NOTICE.md)。
+- **特别致谢 [`Oldcircle/geo-sleuth`](https://github.com/Oldcircle/geo-sleuth)**（MIT 许可证，Copyright © 2026 Oldcircle）—— `kino-sleuth` 的底层基座。原项目完整的地理定位核心（`board.py`、`intake.py`、`gsv.py`、`baidu_pano.py`、`tiles.py`、`sun.py`、`terrain.py`、`pose.py`、`osm.py`、`sat_scan.py`、`match.py` 及地区包）均以未修改副本内置于 `skills/kino-sleuth/vendor/geo-sleuth/`。详见 [`NOTICE.md`](NOTICE.md)。
 - **Wikipedia 与 Wikidata** 贡献者（CC BY-SA 4.0 / CC0）提供的电影制作与取景地开放数据。
 - **OpenStreetMap** 贡献者（ODbL）、**AWS Terrain Tiles** 与 **Esri World Imagery** 提供的地理要素、高程数据与兜底卫星底图。
 - **Meta AI（DINOv2）** 与 **OpenAI（CLIP）** 提供的开源视觉模型。
