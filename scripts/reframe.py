@@ -1442,7 +1442,8 @@ def cmd_align(args) -> None:
 def cmd_render(args) -> None:
     pose = json.loads(Path(args.pose).read_text(encoding="utf-8"))
     b = pose["best"]
-    aspect = pose["still_size"][0] / pose["still_size"][1]
+    sz = pose.get("still_size") or [16, 9]
+    aspect = sz[0] / sz[1]
     hfov = args.hfov or b["hfov"]
     w = args.width
     h = int(round(w / aspect))

@@ -28,6 +28,7 @@ import argparse
 import json
 import re
 import sys
+import time
 import urllib.parse
 from pathlib import Path
 
@@ -58,50 +59,103 @@ def _nominatim_queries(query: str, city: str | None) -> list[str]:
     return out
 
 
+NOMINATIM_SAR_BBOX = {
+    # OSM Nominatim indexes Hong Kong & Macau under country_code=cn; restrict via bounded viewbox + address filter.
+    "hk": (22.14, 113.82, 22.56, 114.45),
+    "mo": (22.10, 113.52, 22.22, 113.60),
+}
+NOMINATIM_SAR_TOKENS = {
+    "hk": ("香港", "hong kong"),
+    "mo": ("澳門", "澳门", "macau", "macao"),
+}
+
+
+_last_nom = 0.0
+
+
+def _nominatim_params(q_text: str, country: str | None, bbox: str | None, limit: int) -> dict[str, str | int]:
+    params: dict[str, str | int] = {
+        "q": q_text,
+        "format": "jsonv2",
+        "addressdetails": 1,
+        "limit": max(1, min(20, limit)),
+        "accept-language": "zh-HK,zh-TW,zh-CN,zh,en",
+    }
+    cc = (country or "").strip().lower()
+    if cc in NOMINATIM_SAR_BBOX:
+        params["countrycodes"] = "cn"
+        if not bbox:
+            s, w, n, e = NOMINATIM_SAR_BBOX[cc]
+            params["viewbox"] = f"{w},{n},{e},{s}"
+            params["bounded"] = 1
+    elif cc:
+        params["countrycodes"] = cc
+    if bbox:
+        s, w, n, e = (float(x.strip()) for x in bbox.split(","))
+        params["viewbox"] = f"{w},{n},{e},{s}"
+        params["bounded"] = 1
+    return params
+
+
 def search_nominatim(query: str, city: str | None = None, country: str | None = None,
                      bbox: str | None = None, limit: int = 8, proxy: str | None = None) -> list[dict]:
     """Query OSM Nominatim globally without Han-script China hijacking; preserves local + English names."""
+    global _last_nom
     out: list[dict] = []
     seen_osm: set[tuple] = set()
-    for q_text in _nominatim_queries(query, city):
-        params: dict[str, str | int] = {
-            "q": q_text,
-            "format": "jsonv2",
-            "addressdetails": 1,
-            "limit": max(1, min(20, limit)),
-            "accept-language": "zh-TW,zh-CN,zh,en",
-        }
-        if country:
-            params["countrycodes"] = country.strip().lower()
-        if bbox:
-            s, w, n, e = (float(x.strip()) for x in bbox.split(","))
-            params["viewbox"] = f"{w},{n},{e},{s}"
-            params["bounded"] = 1
-        url = f"{NOMINATIM}?{urllib.parse.urlencode(params)}"
-        try:
-            data = _vendor.http_json(url, proxy=proxy, timeout=30, headers={"User-Agent": _vendor.WIKI_UA}, retries=1)
-        except Exception:  # noqa: BLE001
-            continue
-        if not isinstance(data, list):
-            continue
-        for p in data:
-            if p.get("lat") is None or p.get("lon") is None:
+    cc_low = (country or "").strip().lower()
+    q_list = _nominatim_queries(query, city)
+    # For HK/Macau, also prepare a region-qualified fallback in case Shenzhen items fill the top limit on bare queries
+    sar_fallback: list[str] = []
+    if cc_low in NOMINATIM_SAR_TOKENS:
+        sar_word = "香港" if cc_low == "hk" else "澳門"
+        for q_t in q_list:
+            if not any(tok in q_t.lower() for tok in NOMINATIM_SAR_TOKENS[cc_low]):
+                sar_fallback.append(f"{q_t} {sar_word}")
+
+    def _run_batch(batch: list[str]) -> None:
+        nonlocal out
+        global _last_nom
+        for q_text in batch:
+            gap = 1.1 - (time.monotonic() - _last_nom)
+            if gap > 0:
+                time.sleep(gap)
+            _last_nom = time.monotonic()
+            params = _nominatim_params(q_text, country, bbox, limit)
+            url = f"{NOMINATIM}?{urllib.parse.urlencode(params)}"
+            try:
+                data = _vendor.http_json(url, proxy=proxy, timeout=30, headers={"User-Agent": _vendor.WIKI_UA}, retries=1)
+            except Exception:  # noqa: BLE001
                 continue
-            key = (p.get("osm_type"), p.get("osm_id"))
-            if key in seen_osm and key != (None, None):
+            if not isinstance(data, list):
                 continue
-            seen_osm.add(key)
-            lat, lon = round(float(p["lat"]), 6), round(float(p["lon"]), 6)
-            name = p.get("name") or (p.get("display_name") or "").split(",")[0].strip()
-            out.append({
-                "src": "osm",
-                "name": name,
-                "address": p.get("display_name", ""),
-                "type": f"{p.get('category', '')}/{p.get('type', '')}".strip("/"),
-                "osm_type": p.get("osm_type"),
-                "osm_id": p.get("osm_id"),
-                "wgs": [lat, lon],
-            })
+            for p in data:
+                if p.get("lat") is None or p.get("lon") is None:
+                    continue
+                key = (p.get("osm_type"), p.get("osm_id"))
+                if key in seen_osm and key != (None, None):
+                    continue
+                disp = p.get("display_name", "")
+                if cc_low in NOMINATIM_SAR_TOKENS:
+                    dl = disp.lower()
+                    if not any(tok in dl for tok in NOMINATIM_SAR_TOKENS[cc_low]):
+                        continue
+                seen_osm.add(key)
+                lat, lon = round(float(p["lat"]), 6), round(float(p["lon"]), 6)
+                name = p.get("name") or disp.split(",")[0].strip()
+                out.append({
+                    "src": "osm",
+                    "name": name,
+                    "address": disp,
+                    "type": f"{p.get('category', '')}/{p.get('type', '')}".strip("/"),
+                    "osm_type": p.get("osm_type"),
+                    "osm_id": p.get("osm_id"),
+                    "wgs": [lat, lon],
+                })
+
+    _run_batch(q_list)
+    if not out and sar_fallback:
+        _run_batch(sar_fallback)
     return out
 
 
