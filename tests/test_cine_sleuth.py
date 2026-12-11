@@ -198,7 +198,8 @@ def test_thennow_photo_mode_aligned(tmp_path: Path):
     assert data["metrics"]["aligned"] is True
     assert data["metrics"]["still_vs_now_inliers"] >= 20
     assert data["metrics"]["years_film_to_now"] == 36
-    assert (tmp_path / "thennow.jpg").exists()
+    assert (tmp_path / "thennow.png").exists()
+    assert Image.open(tmp_path / "thennow.png").format == "PNG"
     assert (tmp_path / "change_map.jpg").exists()
 
 
@@ -235,13 +236,13 @@ def test_card_dynamic_height_no_clipping(tmp_path: Path):
     notes = tmp_path / "notes.md"
     notes.write_text("\n\n".join(f"第 {i} 条实地打卡提示：保持安全距离，对照建筑立面与窗格节奏。" for i in range(1, 60)),
                      encoding="utf-8")
-    out_jpg = tmp_path / "card.jpg"
+    out_jpg = tmp_path / "card.png"
     subprocess.run(
         [sys.executable, str(SCRIPTS / "card.py"), "--title", "长文本测试", "--notes", str(notes), "--out", str(out_jpg)],
         capture_output=True, text=True, check=True,
     )
     im = Image.open(out_jpg)
-    assert im.size[1] > 2400, f"expected dynamic height > 2400, got {im.size}"
+    assert im.format == "PNG" and im.size[1] > 2400, f"expected dynamic height > 2400, got {im.size}"
 
 
 def test_reframe_trim_gsv_padding():
@@ -383,6 +384,19 @@ def test_card_china_dual_qr(tmp_path: Path):
     # Outside China must emit Google Maps without Amap
     nav_us = card.links(37.101235, -109.991216, lang="en")
     assert all("amap" not in u.lower() for _, u in nav_us)
+
+
+def test_film_wikidata_mul_english_label():
+    ent = {
+        "id": "Q25191",
+        "labels": {
+            "mul": {"language": "mul", "value": "Christopher Nolan"},
+            "zh": {"language": "zh", "value": "克里斯托弗·诺兰"},
+        },
+    }
+    assert "mul" in film.LABELS
+    assert film.label_of(ent) == "克里斯托弗·诺兰"
+    assert film.label_of(ent, ("en", "mul", *film.LABELS)) == "Christopher Nolan"
 
 
 def test_is_mainland_china_excludes_hk_macau_taiwan():

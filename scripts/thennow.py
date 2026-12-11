@@ -13,7 +13,7 @@ Reference-photo mode (for pedestrian areas, steps, gardens, or sites without str
   thennow.py STILL --now-photo today.jpg [--still-json still.json] [--now-date 2026-05]
              [--now-source "Wikimedia Commons"] [--film-year 1953] --out thennow.json
 
-Writes thennow.json, thennow.jpg (comparison sheet), now_view.jpg, and (when available) then_view.jpg
+Writes thennow.json, thennow.png (lossless comparison sheet), now_view.jpg, and (when available) then_view.jpg
 and change_map.jpg.
 
 "then" is the capture closest to the filming year, not the filming year itself: street view rarely
@@ -388,7 +388,7 @@ def run_photo_mode(args) -> None:
     args.out.parent.mkdir(parents=True, exist_ok=True)
     now_view_path = args.out.with_name("now_view.jpg")
     cv2.imwrite(str(now_view_path), now_view, [cv2.IMWRITE_JPEG_QUALITY, 92])
-    files = {"now_view": str(now_view_path), "sheet": str(args.out.with_name("thennow.jpg"))}
+    files = {"now_view": str(now_view_path), "sheet": str(args.out.with_name("thennow.png"))}
     if heat is not None:
         cm_path = args.out.with_name("change_map.jpg")
         cv2.imwrite(str(cm_path), heat, [cv2.IMWRITE_JPEG_QUALITY, 90])
@@ -445,10 +445,10 @@ def run_photo_mode(args) -> None:
         S = Image.new("RGB", (2 * w, h + 30), "black")
         S.paste(p_still, (0, 0))
         S.paste(p_now, (w, 0))
-    S.save(args.out.with_name("thennow.jpg"), quality=88)
+    S.save(args.out.with_name("thennow.png"), format="PNG", optimize=True)
     print(f"mode reference-photo; now={args.now_photo} ({now_date}, {now_source})")
     print(f"  inliers {inl}/{mt}  aligned={aligned}  [{verdict}]")
-    print(f"-> {args.out}  {args.out.with_name('thennow.jpg')}")
+    print(f"-> {args.out}  {args.out.with_name('thennow.png')}")
 
 
 def main() -> None:
@@ -518,7 +518,7 @@ def main() -> None:
     still_im = cv2.resize(still.bgr, (args.width, h), interpolation=cv2.INTER_AREA)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     out["captures"] = {}
-    files = {"sheet": str(args.out.with_name("thennow.jpg"))}
+    files = {"sheet": str(args.out.with_name("thennow.png"))}
     for k, r in results.items():
         out["captures"][k] = {kk: r.get(kk) for kk in ("id", "date", "lat", "lon", "dist_from_pose_m",
                                                        "heading", "pitch", "hfov", "inliers", "matches", "spread",
@@ -614,7 +614,7 @@ def main() -> None:
         S.paste(p, (i * args.width, 0))
     for i, p in enumerate(row2):
         S.paste(p, (i * args.width, ph))
-    S.save(args.out.with_name("thennow.jpg"), quality=88)
+    S.save(args.out.with_name("thennow.png"), format="PNG", optimize=True)
 
     print(f"engine {engine}; captures available: {', '.join(out['available_dates']) or 'unknown'}")
     if out.get("note"):
@@ -626,7 +626,7 @@ def main() -> None:
             print(f"      best match anywhere in that capture: heading {c['best_any_heading']['heading']} "
                   f"({c['best_any_heading']['off_by_deg']} deg away) with {c['best_any_heading']['inliers']} inliers")
     print(f"  metrics: {m}")
-    print(f"-> {args.out}  {args.out.with_name('thennow.jpg')}")
+    print(f"-> {args.out}  {args.out.with_name('thennow.png')}")
 
 
 if __name__ == "__main__":

@@ -54,7 +54,7 @@ uv run "${LIGHT[@]}" || true
 
 echo "== card"
 CARD=("$S/card.py" --film "$CASE/film.json" --still "$CASE/still/still.json" --pose "$CASE/align.json"
-      --light "$CASE/light.json" --setgate "$CASE/setgate.json" --out "$CASE/card.jpg")
+      --light "$CASE/light.json" --setgate "$CASE/setgate.json" --out "$CASE/card.png")
 if [ -f "$CASE/thennow.json" ] && python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if not d.get("error") else 1)' "$CASE/thennow.json" 2>/dev/null; then
   CARD+=(--thennow "$CASE/thennow.json")
 fi

@@ -9,7 +9,7 @@ and a scannable map QR code.
 
   card.py --film film.json --pose align.json [--still still.json] [--thennow thennow.json]
           [--light light.json] [--setgate setgate.json] [--notes notes.md]
-          [--lang auto|en|zh] --out card.jpg
+          [--lang auto|en|zh] --out card.png
 
 Accepts either reframe.py's align.json (street-view alignment) or vendored geo-sleuth pose.py's
 solved JSON (3D control-point resection for steps, parks, waterfronts and mountain viewpoints).
@@ -27,6 +27,7 @@ import json
 import math
 import re
 import sys
+import tempfile
 from datetime import date, datetime
 from pathlib import Path
 
@@ -342,8 +343,8 @@ def satellite(lat: float, lon: float, heading: float, hfov: float, work: Path,
     pts.write_text(json.dumps({L["marker"]: [lat, lon]}, ensure_ascii=False), encoding="utf-8")
     proxy_args = ["--proxy", proxy] if proxy else []
     for src, label in (("google", L["sat_google"]), ("esri", L["sat_esri"])):
-        raw = work / f"map_raw_{src}.jpg"
-        out = work / f"map_{src}.jpg"
+        raw = work / f"map_raw_{src}.png"
+        out = work / f"map_{src}.png"
         try:
             _vendor.run_vendor("tiles.py", "fetch", f"{lat},{lon}", "--zoom", "19", "--radius", "3",
                                "--source", src, *proxy_args, "--out", str(raw), timeout=timeout)
@@ -864,8 +865,9 @@ def main() -> None:
 
     map_img, map_label = (None, "")
     if pose_ok and np_pose:
-        map_img, map_label = satellite(np_pose["lat"], np_pose["lon"], np_pose["heading"],
-                                       np_pose["hfov"], args.out.parent / "card_work", lang=lang, proxy=args.proxy)
+        with tempfile.TemporaryDirectory(prefix="cine_card_") as tmp_card_dir:
+            map_img, map_label = satellite(np_pose["lat"], np_pose["lon"], np_pose["heading"],
+                                           np_pose["hfov"], Path(tmp_card_dir), lang=lang, proxy=args.proxy)
 
     # Fonts
     f_h1 = _vendor.font(46)
@@ -1235,7 +1237,10 @@ def main() -> None:
 
     final = canvas.img.crop((0, 0, W, fy + MARGIN - 16))
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    final.save(args.out, quality=93)
+    if args.out.suffix.lower() == ".png":
+        final.save(args.out, format="PNG", optimize=True)
+    else:
+        final.save(args.out, quality=95, subsampling=0)
     print(f"card ({lang}): {args.out}  ({final.size[0]}x{final.size[1]})")
     if pose_ok and np_pose:
         print(f"  coords: {np_pose['lat']:.6f}, {np_pose['lon']:.6f}  h{np_pose['heading']:.0f} p{np_pose['pitch']:+.0f} fov{np_pose['hfov']:.0f} ({np_pose['equiv_focal_mm']:.0f}mm)")

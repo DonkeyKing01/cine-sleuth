@@ -142,7 +142,7 @@ all fixed and verified end to end (14/14 offline unit tests in `tests/test_cine_
     canvases, which broke both north calibration and rendering (producing black panels). `fetch_equirect()`
     now trims padding to the true 2:1 sphere and steps down empty zoom levels; on the May 2008 Chicago
     panorama (`240w8twzjMypFFbNHBIYUQ`), reference calibration inliers jumped from 242 to **1,646**,
-    unlocking a real 2008-05 vs 2026-10 comparison for *The Dark Knight* (`validation/demo/case3/thennow.jpg`).
+    unlocking a real 2008-05 vs 2026-10 comparison for *The Dark Knight* (`validation/demo/case3/thennow.png`).
 15. **Pose solver 9× faster with RootSIFT + closed-form homography recovery.** Replaced 3,285–4,050 brute-force
     coarse grid evaluations with 8 wide 90° tangent views + closed-form `(heading, pitch, hfov)` recovery from
     the homography, strict chirality/aspect validation, thread-local OpenCV tools (with `cv2.setNumThreads(1)`

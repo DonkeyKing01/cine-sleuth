@@ -152,7 +152,7 @@ uv run ${CLAUDE_SKILL_DIR}/scripts/thennow.py still/frame.jpg --now-photo today.
     --still-json still/still.json --now-date YYYY-MM --now-source "<credit>" --film-year YYYY --out thennow.json
 ```
 
-Writes `thennow.jpg` (still | then | now, blends, change map), `now_view.jpg`, and when available
+Writes `thennow.png` (still | then | now, blends, change map), `now_view.jpg`, and when available
 `then_view.jpg` and `change_map.jpg`. Legacy street-view captures (such as 2008–2009 Google Street View)
 are automatically stepped down to their valid zoom and trimmed of tile padding before alignment. When
 two captures cannot be geometrically aligned (< 15 inliers), the change heatmap is withheld honestly rather
@@ -163,7 +163,7 @@ than drawn over unaligned frames. Read `references/then-now.md` for what to writ
 ```bash
 uv run ${CLAUDE_SKILL_DIR}/scripts/lightmatch.py --pose align.json [--sun-rel <deg>] [--elev 20:50] [--tz <IANA tz>] --out light.json
 uv run ${CLAUDE_SKILL_DIR}/scripts/card.py --film film.json --still still/still.json --pose align.json \
-    --thennow thennow.json --light light.json --setgate setgate.json --notes notes.md --scene "<scene>" --out card.jpg
+    --thennow thennow.json --light light.json --setgate setgate.json --notes notes.md --scene "<scene>" --out card.png
 uv run ${CLAUDE_SKILL_DIR}/scripts/route.py --poses a.align.json b.align.json --out route.json --map route.jpg
 ```
 

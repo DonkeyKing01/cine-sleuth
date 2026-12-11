@@ -42,14 +42,14 @@
 
 ```bash
 uv run scripts/doctor.py --network     # 检查本地工具、浏览器与 Wikipedia/Wikidata/GSV/百度/Esri 连通性
-uv run tests/test_cine_sleuth.py       # 23 项离线单元测试（无需联网）
+uv run tests/test_cine_sleuth.py       # 24 项离线单元测试（无需联网）
 ```
 
 然后把你截图的电影画面交给 Agent，直接说：
 
 > 帮我查一下这幕电影是在哪拍的、机位怎么站，顺便和现在的实景对比一下
 
-Agent 会读取 `SKILL.md` 并串联全部脚本，返回精确坐标（WGS84）、朝向、俯仰、等效焦段、今昔对比拼图、复现光线的最佳时段，以及一张带矢量罗盘仪、日光条和扫码导航二维码的 Bento 打卡卡（`card.jpg`）。
+Agent 会读取 `SKILL.md` 并串联全部脚本，返回精确坐标（WGS84）、朝向、俯仰、等效焦段、今昔对比拼图、复现光线的最佳时段，以及一张带矢量罗盘仪、日光条和扫码导航二维码的 Bento 打卡卡（`card.png`）。
 
 ## 为什么做 cine-sleuth
 
@@ -66,14 +66,14 @@ Agent 会读取 `SKILL.md` 并串联全部脚本，返回精确坐标（WGS84）
 
 <table>
 <tr>
-<td width="33%" align="center"><a href="#1-黑暗骑士2008美国芝加哥"><img src="docs/cases/01-dark-knight-thumb.jpg" alt="《黑暗骑士》(2008) 芝加哥街头剧照"></a></td>
-<td width="33%" align="center"><a href="#2-无间道2002香港北角政府合署天台"><img src="docs/cases/02-infernal-affairs-thumb.jpg" alt="《无间道》(2002) 北角政府合署天台对峙剧照"></a></td>
-<td width="33%" align="center"><a href="#3-海街日记2015日本镰仓极乐寺站"><img src="docs/cases/03-our-little-sister-thumb.jpg" alt="《海街日记》(2015) 镰仓极乐寺站剧照"></a></td>
+<td width="33%" align="center"><a href="#1-黑暗骑士2008美国芝加哥"><img src="docs/cases/01-dark-knight-thumb.png" alt="《黑暗骑士》(2008) 芝加哥街头剧照"></a></td>
+<td width="33%" align="center"><a href="#2-无间道2002香港北角政府合署天台"><img src="docs/cases/02-infernal-affairs-thumb.png" alt="《无间道》(2002) 北角政府合署天台对峙剧照"></a></td>
+<td width="33%" align="center"><a href="#3-海街日记2015日本镰仓极乐寺站"><img src="docs/cases/03-our-little-sister-thumb.png" alt="《海街日记》(2015) 镰仓极乐寺站剧照"></a></td>
 </tr>
 <tr>
 <td><b>1 · 《黑暗骑士》(2008)</b><br><sub>24 s RootSIFT 解算 + 2008→2026 今昔对比与 19% 变化热图。</sub></td>
 <td><b>2 · 《无间道》(2002)</b><br><sub>天台无街景 → 7 控点 <code>pose.py</code> 三维反解 + 维港 DEM 山脊叠图。</sub></td>
-<td><b>3 · 《海街日记》(2015)</b><br><sub>±1 m 三重 SIFT 锁定 + 2015→2024 对比与 17% 樱花树冠变化图。</sub></td>
+<td><b>3 · 《海街日记》(2015)</b><br><sub>±1 m 三重 SIFT 锁定 + 2015→2024 对比与 19% 樱花树冠变化图。</sub></td>
 </tr>
 <tr>
 <td align="center"><b>80° E · 40 mm · ±10 m</b><br><sub>美国芝加哥 Loop</sub></td>
@@ -96,10 +96,10 @@ Agent 会读取 `SKILL.md` 并串联全部脚本，返回精确坐标（WGS84）
 | **闸门与卡片** | `setgate.py --access public` + `lightmatch.py` + `card.py` | 实景 · 可打卡，三联 Bento 打卡卡 + Google Maps 扫码导航 |
 
 <div align="center">
-<img src="docs/cases/01-dark-knight-thennow.jpg" width="860" alt="《黑暗骑士》2008 剧照 vs 2008-05 vs 2026-10 街景与 19% 变化热图"><br>
-<sub>今昔对比拼图（<code>thennow.jpg</code>）：2008 剧照、2008-05 历史街景（+0y）、2026-10 最新街景（+18y）、50/50 叠图与 19% 变化热图。</sub><br><br>
-<img src="docs/cases/01-dark-knight-card-zh.jpg" width="760" alt="《黑暗骑士》中文 Bento 打卡卡"><br>
-<sub>中文 Bento 打卡卡（<code>card.jpg</code>）：三联对照画廊、卫星视野扇形、矢量罗盘仪、24 小时日光条、置信度徽章与扫码导航。</sub>
+<img src="docs/cases/01-dark-knight-thennow.png" width="860" alt="《黑暗骑士》2008 剧照 vs 2008-05 vs 2026-10 街景与 19% 变化热图"><br>
+<sub>今昔对比拼图（<code>thennow.png</code>）：2008 剧照、2008-05 历史街景（+0y）、2026-10 最新街景（+18y）、50/50 叠图与 19% 变化热图。</sub><br><br>
+<img src="docs/cases/01-dark-knight-card-zh.png" width="760" alt="《黑暗骑士》中文 Bento 打卡卡"><br>
+<sub>中文 Bento 打卡卡（<code>card.png</code>）：三联对照画廊、卫星视野扇形、矢量罗盘仪、24 小时日光条、置信度徽章与扫码导航。</sub>
 </div>
 
 ### 2. 《无间道》(2002)：香港北角政府合署天台
@@ -115,9 +115,9 @@ Agent 会读取 `SKILL.md` 并串联全部脚本，返回精确坐标（WGS84）
 | **闸门与卡片** | `setgate.py --align pose.json --access restricted` + `card.py` | 实景 · 受限可访（清晰提示政府合署天台非开放区，建议去旁边的北角海滨花园看同款狮子山天际线） |
 
 <div align="center">
-<img src="docs/cases/02-infernal-affairs-skyline.jpg" width="860" alt="《无间道》(2002) 天台剧照叠加 DEM 山脊红线"><br>
-<sub>DEM 山脊叠加核验（<code>terrain.py view --overlay</code>）：红线精准贴合毕架山、狮子山与慈云山真实轮廓。</sub><br><br>
-<img src="docs/cases/02-infernal-affairs-card-zh.jpg" width="760" alt="《无间道》(2002) 三维控点反解中文 Bento 打卡卡"><br>
+<img src="docs/cases/02-infernal-affairs-skyline.png" width="860" alt="《无间道》(2002) 天台剧照 7 控点三维反解重投影图"><br>
+<sub>7 控点三维反解重投影（<code>pose.py solve</code>，RMS 8.9 px）：绿色 <code>+</code> 为剧照标注点，红色 <code>o</code> 为海名轩、海逸豪园、毕架山、狮子山与慈云山的重投影位置。</sub><br><br>
+<img src="docs/cases/02-infernal-affairs-card-zh.png" width="760" alt="《无间道》(2002) 三维控点反解中文 Bento 打卡卡"><br>
 <sub><code>card.py</code> 原生直读 <code>pose.py</code> 解算结果，完整标注「三维控点反解（pose.py）」、95% 误差半径与重投影残差。</sub>
 </div>
 
@@ -125,19 +125,19 @@ Agent 会读取 `SKILL.md` 并串联全部脚本，返回精确坐标（WGS84）
 
 是枝裕和《海街日记》1.85 宽银幕经典外景：日本神奈川县镰仓市江之电「极乐寺站」木造小站、老式电话亭与红色圆邮筒。
 
-**剧照 → `still.py` → `film.py` → `reframe.py --film-year 2015`（29 内点，±1 m）→ `thennow.py`（2015-09 vs 2024-07，17% SIFT 变化图）→ `card.py`**
+**剧照 → `still.py` → `film.py` → `reframe.py --film-year 2015`（29 内点，±1 m）→ `thennow.py`（2015-09 vs 2024-07，19% SIFT 变化图）→ `card.py`**
 
 | 步骤 | 执行内容 | 结果 |
 |---|---|---|
 | **影片史实** | `film.py id --title "海街日记" --title "Our Little Sister" --year 2015` | `Q19806501`、导演是枝裕和、IMDb `tt3756788`、故事发生地镰仓市 |
 | **机位求解** | `reframe.py align --film-year 2015`（自动检索拍摄同期历史街景） | 在 `2014-02` 抓拍上拿下 **29 RootSIFT 内点**，`35.309175, 139.528891`，**286° W**、等效 **37 mm**、机位离散度仅 **±1 m** |
-| **今昔对比** | `thennow.py --film-year 2015` | **2015-09（上映当年 +0y，17 内点）** vs **2024-07（+9y，20 内点）**，纯 SIFT 两期对齐（**28 内点**）给出 **17%** 变化热图，精准圈出九年间繁茂生长的樱花树冠 |
+| **今昔对比** | `thennow.py --film-year 2015` | **2015-09（上映当年 +0y，17 内点）** vs **2024-07（+9y，20 内点）**，纯 SIFT 两期对齐（**24 内点**）给出 **19%** 变化热图，精准圈出九年间繁茂生长的樱花树冠 |
 | **闸门与卡片** | `setgate.py --access public` + `lightmatch.py` + `card.py` | 实景 · 可打卡，三联 Bento 打卡卡 + Google Maps 扫码导航 |
 
 <div align="center">
-<img src="docs/cases/03-our-little-sister-thennow.jpg" width="860" alt="《海街日记》2015 剧照 vs 2015-09 vs 2024-07 极乐寺站与 17% 变化热图"><br>
-<sub>今昔对比拼图（<code>thennow.jpg</code>）：2015 剧照、2015-09（+0y）、2024-07（+9y）、50/50 融合叠图与 17% 变化热图。</sub><br><br>
-<img src="docs/cases/03-our-little-sister-card-zh.jpg" width="760" alt="《海街日记》极乐寺站中文 Bento 打卡卡"><br>
+<img src="docs/cases/03-our-little-sister-thennow.png" width="860" alt="《海街日记》2015 剧照 vs 2015-09 vs 2024-07 极乐寺站与 19% 变化热图"><br>
+<sub>今昔对比拼图（<code>thennow.png</code>）：2015 剧照、2015-09（+0y）、2024-07（+9y）、50/50 融合叠图与 19% 变化热图。</sub><br><br>
+<img src="docs/cases/03-our-little-sister-card-zh.png" width="760" alt="《海街日记》极乐寺站中文 Bento 打卡卡"><br>
 <sub>《海街日记》极乐寺站中文 Bento 打卡卡（±1 m 离散度、286° W 罗盘仪、镰仓黄金时刻条与扫码导航）。</sub>
 </div>
 
@@ -226,7 +226,7 @@ flowchart LR
 |---|---|---|---|---|
 | 1 | 《黑暗骑士》(2008) 芝加哥 | 18 年跨度、2008 老街景、前景人物 | 222 s，无 2008 今昔图 | **24 s（9.3× 提速）**，SIFT 锁定 + **2008→2026 变化热图（19%）** |
 | 2 | 《无间道》(2002) 香港北角 | 25 楼天台无街景车 | 无街景覆盖 | **`pose.py` + `terrain.py` 7 控点反解（RMS 8.9 px，334° NW）** |
-| 3 | 《海街日记》(2015) 镰仓极乐寺站 | 10 年跨度、四季植被变化 | — | **解出（±1 m，29 SIFT 内点）+ 2015→2024 SIFT 变化图（17%）** |
+| 3 | 《海街日记》(2015) 镰仓极乐寺站 | 10 年跨度、四季植被变化 | — | **解出（±1 m，29 SIFT 内点）+ 2015→2024 SIFT 变化图（19%）** |
 | 4 | 《阿甘正传》(1994) 纪念碑谷 | 31 年跨度、双语字幕、白边、荒漠地形 | 13 内点（被拒） | 白边裁切；**解出（`232°`，sim 0.84 / 43 块）+ 2008→2025 变化热图（8%）** |
 | 5 | 《爱在黎明破晓前》(1995) 维也纳 | 30 年跨度、双人前景遮挡 | 6 内点（错大楼） | **解出（`130° / 0°`，精准对齐 Zollamtssteg 绿铁桥与石狮，sim 0.69 / 20 块）** |
 | 6 | 《小丑》(2019) 布朗克斯阶梯 | +28° 大仰角、**阶梯新绘彩虹涂鸦** | 4 内点（错砖墙） | **解出（`278° / +28° / 89°`，穿透涂鸦锁定 Trekker 阶梯，sim 0.70 / 36 块）** |
@@ -243,7 +243,7 @@ flowchart LR
 |---|---|---|
 | 百度本地瓦片求解（`qt=pdata`） | 上海北苏州路真值 `100°/0°/60°` 与 `250°/+5°/45°` | 恢复 **`100°/0°/60°`**（1,347 内点，28.7 s）与 **`251°/+4°/45°`**（1,432 内点，30.8 s） |
 | 老式 2008 GSV 黑边裁剪 | 2008-05 芝加哥全景 `240w8twzjMypFFbNHBIYUQ`（`3328×1664` 填于 `4096×2048`） | 正北校准内点 **242 → 1,646**（6.8×），彻底消除 `zoom=4` 黑图 |
-| 离线单元测试 | 隔离目录单命令 `uv run tests/test_cine_sleuth.py` | **23 / 23 通过**（~1.5 s，含 `cv2.QRCodeDetector` 实测二维码解码） |
+| 离线单元测试 | 隔离目录单命令 `uv run tests/test_cine_sleuth.py` | **24 / 24 通过**（~2 s，含 `cv2.QRCodeDetector` 实测二维码解码） |
 | 跨半球与港澳台路由 | 悉尼 `-33.8568,151.2153`、香港走 GSV + Google 单码、上海走百度 + 高德/Google 双码 | 全部通过 |
 
 ## 环境要求

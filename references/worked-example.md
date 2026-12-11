@@ -148,7 +148,7 @@ The comparison is refused on purpose. A then/now sheet at a wrong pose is worse 
 ```bash
 uv run scripts/lightmatch.py --at 41.9059,12.4827 --heading 56 --tz Europe/Rome --out light.json
 uv run scripts/card.py --film film.json --still still/still.json --pose align.json --setgate setgate.json \
-    --light light.json --notes notes.md --scene "西班牙台阶（安妮与乔走下台阶）" --out card.jpg
+    --light light.json --notes notes.md --scene "西班牙台阶（安妮与乔走下台阶）" --out card.png
 ```
 
 The card states the place, the film facts, the confidence tiers and the light for the spot, and prints

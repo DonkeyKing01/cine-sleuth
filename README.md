@@ -42,14 +42,14 @@ Install the `cine-sleuth` folder into your agent's skills directory (see [Instal
 
 ```bash
 uv run scripts/doctor.py --network     # check tools, browser, Wikipedia, Wikidata, GSV, Baidu & Esri
-uv run tests/test_cine_sleuth.py       # 23 offline unit tests (zero network required)
+uv run tests/test_cine_sleuth.py       # 24 offline unit tests (zero network required)
 ```
 
 Then ask your agent:
 
 > where was this movie scene shot, how did the camera stand, and what does it look like now?
 
-The agent reads `SKILL.md`, runs the scripts, and returns the filming place, camera coordinates and bearing, a then/now comparison, sun and golden-hour windows, and a Bento check-in card (`card.jpg`) with a scannable map QR code.
+The agent reads `SKILL.md`, runs the scripts, and returns the filming place, camera coordinates and bearing, a then/now comparison, sun and golden-hour windows, and a Bento check-in card (`card.png`) with a scannable map QR code.
 
 ## Why cine-sleuth
 
@@ -66,14 +66,14 @@ Three classic films across the US, Hong Kong, and Japan — demonstrating street
 
 <table>
 <tr>
-<td width="33%" align="center"><a href="#1-the-dark-knight-2008-chicago-usa"><img src="docs/cases/01-dark-knight-thumb.jpg" alt="The Dark Knight (2008) Chicago street corner"></a></td>
-<td width="33%" align="center"><a href="#2-infernal-affairs-2002-north-point-rooftop-hong-kong"><img src="docs/cases/02-infernal-affairs-thumb.jpg" alt="Infernal Affairs (2002) rooftop standoff over Victoria Harbour"></a></td>
-<td width="33%" align="center"><a href="#3-our-little-sister-2015-gokurakuji-station-kamakura"><img src="docs/cases/03-our-little-sister-thumb.jpg" alt="Our Little Sister (2015) Gokurakuji Station in Kamakura"></a></td>
+<td width="33%" align="center"><a href="#1-the-dark-knight-2008-chicago-usa"><img src="docs/cases/01-dark-knight-thumb.png" alt="The Dark Knight (2008) Chicago street corner"></a></td>
+<td width="33%" align="center"><a href="#2-infernal-affairs-2002-north-point-rooftop-hong-kong"><img src="docs/cases/02-infernal-affairs-thumb.png" alt="Infernal Affairs (2002) rooftop standoff over Victoria Harbour"></a></td>
+<td width="33%" align="center"><a href="#3-our-little-sister-2015-gokurakuji-station-kamakura"><img src="docs/cases/03-our-little-sister-thumb.png" alt="Our Little Sister (2015) Gokurakuji Station in Kamakura"></a></td>
 </tr>
 <tr>
 <td><b>1 · The Dark Knight (2008)</b><br><sub>24 s RootSIFT solve + 2008→2026 historical comparison &amp; 19% change map.</sub></td>
 <td><b>2 · Infernal Affairs (2002)</b><br><sub>Rooftop beyond Street View → 7-point <code>pose.py</code> 3D resection + DEM skyline.</sub></td>
-<td><b>3 · Our Little Sister (2015)</b><br><sub>±1 m triple SIFT lock + 2015→2024 comparison &amp; 17% foliage change map.</sub></td>
+<td><b>3 · Our Little Sister (2015)</b><br><sub>±1 m triple SIFT lock + 2015→2024 comparison &amp; 19% foliage change map.</sub></td>
 </tr>
 <tr>
 <td align="center"><b>80° E · 40 mm · ±10 m</b><br><sub>Chicago Loop, USA</sub></td>
@@ -96,10 +96,10 @@ A 16:9 exterior street corner from *The Dark Knight* (2008) with a foreground ac
 | **Gate & Card** | `setgate.py --access public` + `lightmatch.py` + `card.py` | `location` · `Visitable: Yes`, 3-panel Bento card + Google Maps QR |
 
 <div align="center">
-<img src="docs/cases/01-dark-knight-thennow.jpg" width="860" alt="The Dark Knight (2008) still vs 2008-05 vs 2026-10 Street View and 19% change map"><br>
-<sub>Then vs. Now (<code>thennow.jpg</code>): 2008 film still, May 2008 Street View (+0y), October 2026 Street View (+18y), 50/50 blends, and 19% change map.</sub><br><br>
-<img src="docs/cases/01-dark-knight-card-en.jpg" width="760" alt="The Dark Knight (2008) Bento check-in card"><br>
-<sub>Bento check-in card (<code>card.jpg</code>): 3-panel comparison, satellite wedge, compass dial, 24h daylight bar, confidence pills, and QR navigation.</sub>
+<img src="docs/cases/01-dark-knight-thennow.png" width="860" alt="The Dark Knight (2008) still vs 2008-05 vs 2026-10 Street View and 19% change map"><br>
+<sub>Then vs. Now (<code>thennow.png</code>): 2008 film still, May 2008 Street View (+0y), October 2026 Street View (+18y), 50/50 blends, and 19% change map.</sub><br><br>
+<img src="docs/cases/01-dark-knight-card-en.png" width="760" alt="The Dark Knight (2008) Bento check-in card"><br>
+<sub>Bento check-in card (<code>card.png</code>): 3-panel comparison, satellite wedge, compass dial, 24h daylight bar, confidence pills, and QR navigation.</sub>
 </div>
 
 ### 2. Infernal Affairs (2002): North Point Rooftop, Hong Kong
@@ -115,9 +115,9 @@ The iconic 2.39:1 anamorphic rooftop standoff from *Infernal Affairs* (《无间
 | **Gate & Card** | `setgate.py --align pose.json --access restricted` + `card.py` | `Real Location · Restricted` (directs visitors to the public North Point Promenade nearby for the same Lion Rock skyline) |
 
 <div align="center">
-<img src="docs/cases/02-infernal-affairs-skyline.jpg" width="860" alt="DEM mountain skyline overlaid on Infernal Affairs (2002) rooftop frame"><br>
-<sub>DEM skyline overlay (<code>terrain.py view --overlay</code>): synthetic Beacon Hill, Lion Rock, and Temple Hill ridgeline matching the 2002 frame.</sub><br><br>
-<img src="docs/cases/02-infernal-affairs-card-en.jpg" width="760" alt="Infernal Affairs (2002) Bento check-in card from 3D resection"><br>
+<img src="docs/cases/02-infernal-affairs-skyline.png" width="860" alt="7-landmark 3D resection reprojection on Infernal Affairs (2002) rooftop frame"><br>
+<sub>7-landmark 3D resection reprojection (<code>pose.py solve</code>, 8.9 px RMS): observed markers (green <code>+</code>) vs. reprojected Harbourfront Landmark, Laguna Verde, Beacon Hill, Lion Rock, and Temple Hill (red <code>o</code>).</sub><br><br>
+<img src="docs/cases/02-infernal-affairs-card-en.png" width="760" alt="Infernal Affairs (2002) Bento check-in card from 3D resection"><br>
 <sub><code>card.py</code> consumes <code>pose.py</code> solved JSON natively, labelling provenance as 3D landmark resection with its 95% error radius and RMS.</sub>
 </div>
 
@@ -125,19 +125,19 @@ The iconic 2.39:1 anamorphic rooftop standoff from *Infernal Affairs* (《无间
 
 A 1.85 flat widescreen exterior from Hirokazu Kore-eda's *Our Little Sister* (《海街日记》, 2015) outside the wooden Enoden station in Kamakura, Japan.
 
-**still → `still.py` → `film.py` → `reframe.py --film-year 2015` (29 inliers, ±1 m) → `thennow.py` (2015-09 vs 2024-07, 17% SIFT change map) → `card.py`**
+**still → `still.py` → `film.py` → `reframe.py --film-year 2015` (29 inliers, ±1 m) → `thennow.py` (2015-09 vs 2024-07, 19% SIFT change map) → `card.py`**
 
 | Step | What ran | Output |
 |---|---|---|
 | **Film facts** | `film.py id --title "海街日记" --title "Our Little Sister" --year 2015` | `Q19806501`, Dir. Hirokazu Kore-eda, IMDb `tt3756788`, Kamakura (`P840`) |
 | **Pose solve** | `reframe.py align --film-year 2015` (auto-checked historical capture) | **29 RootSIFT inliers** on `2014-02` capture, `35.309175, 139.528891`, **286° W**, **37 mm**, spread **±1 m** |
-| **Then & Now** | `thennow.py --film-year 2015` | **2015-09 (+0y, 17 inl)** vs **2024-07 (+9y, 20 inl)**; pure SIFT pair lock (**28 inl**) → **17%** change map pinpointing 9 years of cherry-tree growth |
+| **Then & Now** | `thennow.py --film-year 2015` | **2015-09 (+0y, 17 inl)** vs **2024-07 (+9y, 20 inl)**; pure SIFT pair lock (**24 inl**) → **19%** change map pinpointing 9 years of cherry-tree growth |
 | **Gate & Card** | `setgate.py --access public` + `lightmatch.py` + `card.py` | `Real Location · Visitable`, 3-panel Bento card + Google Maps QR |
 
 <div align="center">
-<img src="docs/cases/03-our-little-sister-thennow.jpg" width="860" alt="Our Little Sister (2015) still vs 2015-09 vs 2024-07 Gokurakuji Station and 17% change map"><br>
-<sub>Then vs. Now (<code>thennow.jpg</code>): 2015 film still, September 2015 (+0y), July 2024 (+9y), blends, and pure-SIFT 17% change map highlighting the grown cherry tree.</sub><br><br>
-<img src="docs/cases/03-our-little-sister-card-en.jpg" width="760" alt="Our Little Sister (2015) Bento check-in card"><br>
+<img src="docs/cases/03-our-little-sister-thennow.png" width="860" alt="Our Little Sister (2015) still vs 2015-09 vs 2024-07 Gokurakuji Station and 19% change map"><br>
+<sub>Then vs. Now (<code>thennow.png</code>): 2015 film still, September 2015 (+0y), July 2024 (+9y), blends, and pure-SIFT 19% change map highlighting the grown cherry tree.</sub><br><br>
+<img src="docs/cases/03-our-little-sister-card-en.png" width="760" alt="Our Little Sister (2015) Bento check-in card"><br>
 <sub>English Bento check-in card for Gokurakuji Station (<code>±1 m</code> spread, 286° W compass dial, Kamakura golden-hour bar, QR code).</sub>
 </div>
 
@@ -226,7 +226,7 @@ Before adding the lazy DINOv2 fallback, legacy GSV padding trim, Baidu tunnel fi
 |---|---|---|---|---|
 | 1 | *The Dark Knight* (2008), Chicago | 18y gap, legacy 2008 GSV, actor | 222 s, no 2008 then/now | **24 s (9.3×)**, SIFT locked + **2008→2026 change map (19%)** |
 | 2 | *Infernal Affairs* (2002), Hong Kong | 25F rooftop beyond Street View | No Street View | **Solved via `pose.py` + `terrain.py` (7 pts, RMS 8.9 px, 334° NW)** |
-| 3 | *Our Little Sister* (2015), Kamakura | 10y gap, seasonal foliage | — | **Solved (`±1 m`, 29 SIFT inl) + 2015→2024 SIFT change map (17%)** |
+| 3 | *Our Little Sister* (2015), Kamakura | 10y gap, seasonal foliage | — | **Solved (`±1 m`, 29 SIFT inl) + 2015→2024 SIFT change map (19%)** |
 | 4 | *Forrest Gump* (1994), Monument Valley | 31y gap, bilingual subs, white margins | 13 inliers (rejected) | White margins stripped; **solved (`232°`, sim 0.84 / 43p) + 2008→2025 change map (8%)** |
 | 5 | *Before Sunrise* (1995), Vienna | 30y gap, 2 foreground actors | 6 inliers (wrong building) | **Solved (`130° / 0°`, exact Zollamtssteg bridge + lion statue, sim 0.69 / 20p)** |
 | 6 | *Joker* (2019), Bronx Stairs | +28° steep pitch, **painted rainbow mural** | 4 inliers (wrong brick wall) | **Solved (`278° / +28° / 89°`, Trekker stairs through mural, sim 0.70 / 36p)** |
@@ -243,7 +243,7 @@ Before adding the lazy DINOv2 fallback, legacy GSV padding trim, Baidu tunnel fi
 |---|---|---|
 | Baidu local tile solver (`qt=pdata`) | Shanghai North Suzhou Creek Rd truth `100°/0°/60°` & `250°/+5°/45°` | Recovered **`100°/0°/60°`** (1,347 inl, 28.7 s) & **`251°/+4°/45°`** (1,432 inl, 30.8 s) |
 | Legacy 2008 GSV padding trim | May 2008 Chicago pano `240w8twzjMypFFbNHBIYUQ` (`3328×1664` in `4096×2048`) | North calibration inliers **242 → 1,646** (6.8×); zero black `zoom=4` renders |
-| Offline test suite | `uv run tests/test_cine_sleuth.py` (clean-room directory) | **23 / 23 passed** (~1.5 s, zero network, includes real `cv2.QRCodeDetector` QR decode) |
+| Offline test suite | `uv run tests/test_cine_sleuth.py` (clean-room directory) | **24 / 24 passed** (~2 s, zero network, includes real `cv2.QRCodeDetector` QR decode) |
 | Cross-hemisphere & HK/CN routing | Sydney `-33.8568,151.2153`, Hong Kong → GSV + Google QR, Shanghai → Baidu + dual Amap/Google QR | All passed cleanly |
 
 ## Requirements and setup

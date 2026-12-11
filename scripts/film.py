@@ -62,7 +62,7 @@ NOT_FILM_LEAD = re.compile(
     r"may refer to|can refer to|disambiguation|可以指|消歧义|消歧義)", re.I)
 YEAR_RE = re.compile(r"(?<!\d)(1[89]\d{2}|20\d{2})(?!\d)")
 
-LABELS = ("zh", "zh-hans", "zh-hant", "zh-cn", "zh-tw", "en", "ja", "ko", "fr", "de", "it", "es")
+LABELS = ("zh", "zh-hans", "zh-hant", "zh-cn", "zh-tw", "en", "mul", "ja", "ko", "fr", "de", "it", "es")
 WIKI_HEADERS = {"User-Agent": _vendor.WIKI_UA}
 
 WIKI_GAP = 1.2          # seconds between Wikipedia requests
@@ -373,7 +373,7 @@ def wikidata_facts(qid: str, proxy: str | None) -> dict | None:
         out = []
         for q in ids(prop)[:limit]:
             ref = refs.get(q, {})
-            en_langs = ("en", *LABELS)
+            en_langs = ("en", "mul", *LABELS)
             item = {"qid": q, "name": label_of(ref) if ref else q,
                     "name_en": label_of(ref, en_langs) if ref else q}
             c = coords_of(ref) if ref else None
