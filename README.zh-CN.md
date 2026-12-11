@@ -42,7 +42,7 @@
 
 ```bash
 uv run scripts/doctor.py --network     # 检查本地工具、浏览器与 Wikipedia/Wikidata/GSV/百度/Esri 连通性
-uv run tests/test_kino_sleuth.py       # 30 项离线单元测试（无需联网）
+uv run tests/test_kino_sleuth.py       # 34 项离线单元测试（无需联网）
 ```
 
 然后把你截图的电影画面交给 Agent，直接说：
@@ -145,21 +145,38 @@ Agent 会读取 `SKILL.md` 并串联全部脚本，返回精确坐标（WGS84）
 
 ## 安装
 
-### 手动安装（兼容所有支持 Agent Skill 的工具）
+### 一键安装（推荐：Codex / Claude Code / Cursor / Gemini CLI / OpenCode）
 
 ```bash
-git clone https://github.com/DonkeyKing01/kino-sleuth kino-sleuth
-mkdir -p ~/.agents/skills ~/.claude/skills
-cp -r kino-sleuth ~/.agents/skills/kino-sleuth
+npx skills add DonkeyKing01/kino-sleuth -g -a codex -a claude-code -y
+```
+
+仅装到 Codex 可运行 `npx skills add DonkeyKing01/kino-sleuth -g -a codex -y`，省略 `-a` 则交互式选择目标 Agent。
+
+### 手动安装
+
+**macOS / Linux：**
+
+```bash
+git clone https://github.com/DonkeyKing01/kino-sleuth ~/.agents/skills/kino-sleuth
+mkdir -p ~/.claude/skills
 ln -s ~/.agents/skills/kino-sleuth ~/.claude/skills/kino-sleuth    # Claude Code
 ```
 
-请保留完整 `kino-sleuth/` 目录（包含 `vendor/geo-sleuth/`、`scripts/`、`references/` 和 `tests/`）。
+**Windows（PowerShell，Codex 与通用 Agent）：**
+
+```powershell
+git clone https://github.com/DonkeyKing01/kino-sleuth "$HOME\.agents\skills\kino-sleuth"
+# 若本机 Codex 版本读取 ~/.codex/skills：
+# git clone https://github.com/DonkeyKing01/kino-sleuth "$HOME\.codex\skills\kino-sleuth"
+```
+
+请保留完整 `kino-sleuth/` 目录（包含 `agents/`、`vendor/geo-sleuth/`、`scripts/`、`references/` 和 `tests/`）。
 
 | Agent | 用户级技能目录 | 项目级技能目录 |
 |---|---|---|
 | [Claude Code](https://code.claude.com/docs/en/skills) | `~/.claude/skills/` | `.claude/skills/` |
-| [Codex](https://developers.openai.com/codex/skills) | `~/.agents/skills/` | `.agents/skills/` |
+| [Codex](https://developers.openai.com/codex/skills) | `~/.agents/skills/`（或 `~/.codex/skills/`） | `.agents/skills/` |
 | [Cursor](https://cursor.com/docs/skills) | `~/.cursor/skills/` 或 `~/.agents/skills/` | `.cursor/skills/` 或 `.agents/skills/` |
 | [Gemini CLI](https://geminicli.com/docs/cli/skills/) | `~/.gemini/skills/` 或 `~/.agents/skills/` | `.gemini/skills/` 或 `.agents/skills/` |
 | [OpenCode](https://opencode.ai/docs/skills/) | `~/.config/opencode/skills/` 或 `~/.agents/skills/` | `.opencode/skills/` 或 `.agents/skills/` |
@@ -246,12 +263,12 @@ flowchart LR
 |---|---|---|
 | 百度本地瓦片求解（`qt=pdata`） | 上海北苏州路真值 `100°/0°/60°` 与 `250°/+5°/45°` | 恢复 **`100°/0°/60°`**（1,347 内点，28.7 s）与 **`251°/+4°/45°`**（1,432 内点，30.8 s） |
 | 老式 2008 GSV 黑边裁剪 | 2008-05 芝加哥全景 `240w8twzjMypFFbNHBIYUQ`（`3328×1664` 填于 `4096×2048`） | 正北校准内点 **242 → 1,646**（6.8×），彻底消除 `zoom=4` 黑图 |
-| 离线单元测试 | 隔离目录单命令 `uv run tests/test_kino_sleuth.py` | **30 / 30 通过**（~2 s，含 `cv2.QRCodeDetector` 实测二维码解码与第三层场址卡） |
+| 离线单元测试 | 隔离目录单命令 `uv run tests/test_kino_sleuth.py` | **34 / 34 通过**（~3 s，含中文临时路径、`tzdata`、Codex 元数据与二维码解码实测） |
 | 跨半球与港澳台路由 | 悉尼 `-33.8568,151.2153`、香港走 GSV + Google 单码、上海走百度 + 高德/Google 双码 | 全部通过 |
 
 ## 环境要求
 
-- **Python 3.10+**、[`uv`](https://docs.astral.sh/uv/) 与 **`curl`**。各脚本在 PEP 723 头声明最小依赖（`film.py` 与 `setgate.py` 零三方依赖秒开；`lightmatch.py` 在 Windows 自动安装 `tzdata`；`still.py` 内置 `pillow-heif` 支持手机 HEIC/AVIF 截图；`card.py` 使用纯 Python `segno` 生成二维码）。
+- **Python 3.10+**、[`uv`](https://docs.astral.sh/uv/) 与 **`curl`**。各脚本在 PEP 723 头声明最小依赖（`film.py` 与 `setgate.py` 零三方依赖秒开；`lightmatch.py`、`doctor.py` 与 `tests/test_kino_sleuth.py` 跨平台自带 `tzdata`；`still.py` 内置 `pillow-heif` 支持手机 HEIC/AVIF 截图；`card.py` 使用纯 Python `segno` 生成二维码）。
 - **以图搜图**：优先使用本机 Google Chrome，失败自动回退 Playwright Chromium（`uvx playwright install chromium`；Linux 加 `--with-deps`）。
 - **DINOv2 兜底（`_dino.py`）**：自动选用 CUDA → MPS → CPU（`GEO_DEVICE=cpu|cuda|mps` 可指定）。仅在 RootSIFT 低于 15 内点时按需加载，传 `--matcher sift` 可全程零 PyTorch 运行；权重与 vendored `match.py` 共用 `~/.cache/huggingface`。
 

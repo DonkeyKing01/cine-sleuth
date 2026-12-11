@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["playwright"]
+# dependencies = ["playwright", "tzdata"]
 # ///
 """Check kino-sleuth setup without uploading stills or downloading ML models.
 
-  uv run scripts/doctor.py                   local tools, vendored geo-sleuth, browser, writable dir, DINOv2 cache
-  uv run scripts/doctor.py --network         also probe Wikipedia, Wikidata, GSV, Baidu, Esri & geo-sleuth endpoints
+  uv run scripts/doctor.py                   local tools, vendored geo-sleuth, tzdata, browser, DINOv2 cache
+  uv run scripts/doctor.py --network         also probe Wikipedia, Wikidata, GSV, Baidu, Esri & Overpass mirrors
   uv run scripts/doctor.py --json            machine-readable diagnostics on stdout
 
 Exit codes: 0 = no failed checks (warnings may remain); 1 = at least one failed check.
@@ -22,8 +22,11 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import urllib.error
+import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _vendor  # noqa: E402
@@ -41,9 +44,15 @@ CINE_SERVICES = {
     "Baidu panorama tiles (pdata)": ("https://mapsv0.bdimg.com/?qt=pdata&sid=0900030012200221122002686HH&pos=0_0&z=2", _vendor.UA),
     "Baidu image search": ("https://graph.baidu.com/pcpage/index?tpl_from=pc", _vendor.UA),
     "Yandex Images": ("https://yandex.com/images/", _vendor.UA),
-    "Overpass (OSM)": ("https://overpass-api.de/api/status", _vendor.WIKI_UA),
     "Hugging Face (DINOv2)": ("https://huggingface.co/", _vendor.UA),
 }
+
+# Match vendored osm.py's 3 independent Overpass mirrors; probe /api/interpreter (private.coffee /api/status returns 500)
+OVERPASS_MIRRORS = [
+    ("overpass-api.de", "https://overpass-api.de/api/interpreter?data=%5Bout%3Ajson%5D%3Bout%3B"),
+    ("overpass.private.coffee", "https://overpass.private.coffee/api/interpreter?data=%5Bout%3Ajson%5D%3Bout%3B"),
+    ("maps.mail.ru", "https://maps.mail.ru/osm/tools/overpass/api/interpreter?data=%5Bout%3Ajson%5D%3Bout%3B"),
+]
 
 GSV_META_URL = "https://maps.googleapis.com/$rpc/google.internal.maps.mapsjs.v1.MapsJsInternalService/SingleImageSearch"
 GSV_META_BODY = (
@@ -56,30 +65,66 @@ def check(name: str, status: str, detail: str, fix: str = "") -> dict:
     return {"name": name, "status": status, "detail": detail, "fix": fix}
 
 
+def _http_status(url: str, ua: str, proxy: str | None, timeout: int = 12) -> tuple[int | None, str, str]:
+    """Probe an HTTP endpoint via curl (avoiding -o nul on Windows) with Python OpenSSL urllib fallback."""
+    cmd = ["curl", "-q", "-sSL", "--max-time", str(timeout), *_vendor.win_curl_flags(),
+           *curl_args(proxy), "-A", ua, "-w", "\n%{http_code}", url]
+    curl_note = ""
+    try:
+        r = subprocess.run(cmd, capture_output=True, timeout=timeout + 4)
+        tail = (r.stdout or b"").rsplit(b"\n", 1)[-1].decode("ascii", "ignore").strip()
+        if r.returncode == 0 and tail.isdigit():
+            code = int(tail)
+            if 200 <= code < 400:
+                return code, "curl", ""
+            curl_note = f"HTTP {code}"
+        else:
+            curl_note = f"curl exit {r.returncode}"
+    except (OSError, subprocess.TimeoutExpired):
+        curl_note = "curl timed out"
+
+    # Python OpenSSL fallback (handles Windows 10 Schannel missing TLS 1.3 & CRL issues)
+    val = resolve_proxy(proxy)
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({"http": val, "https": val} if val else {}))
+    req = urllib.request.Request(url, headers={"User-Agent": ua})
+    try:
+        with opener.open(req, timeout=timeout) as resp:
+            return int(resp.status), "urllib/OpenSSL", ""
+    except urllib.error.HTTPError as e:
+        return int(e.code), "urllib/OpenSSL", f"HTTP {e.code}"
+    except Exception as e:  # noqa: BLE001
+        return None, "urllib/OpenSSL", f"{curl_note}; urllib: {str(e)[:90]}"
+
+
 def probe(item: tuple[str, tuple[str, str]], proxy: str | None) -> dict:
     name, (url, ua) = item
-    try:
-        r = subprocess.run(
-            ["curl", "-q", "-sSL", "--max-time", "12", *curl_args(proxy),
-             "-A", ua, "-o", os.devnull, "-w", "%{http_code}", url],
-            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=15,
-        )
-        code = r.stdout.strip()
-        if r.returncode:
-            return check(name, "WARN", f"Connection failed (curl exit {r.returncode}).",
-                         "Check network/proxy; other providers may still work.")
-        if code.isdigit() and 200 <= int(code) < 400:
-            return check(name, "PASS", f"HTTP {code}; reachable.")
-        return check(name, "WARN", f"HTTP {code}; endpoint answered with non-2xx.",
-                     "Retry later or pass --proxy; rate-limiting is normal on public APIs.")
-    except (OSError, subprocess.TimeoutExpired):
-        return check(name, "WARN", "Probe timed out.", "Check network access or pass --proxy.")
+    code, via, err = _http_status(url, ua, proxy, timeout=12)
+    if code is not None and 200 <= code < 400:
+        return check(name, "PASS", f"HTTP {code} via {via}; reachable.")
+    if name == "Esri satellite fallback":
+        fix = "Optional fallback only — Google satellite tiles cover satellite maps when reachable; pass --proxy if needed."
+    else:
+        fix = "Check network/proxy or retry later; rate-limiting is normal on public APIs."
+    detail = f"HTTP {code} ({via})." if code is not None else f"Connection failed ({err})."
+    return check(name, "WARN", detail, fix)
+
+
+def probe_overpass(proxy: str | None) -> dict:
+    """Probe all 3 independent Overpass mirrors (same list as vendored osm.py)."""
+    notes = []
+    for label, url in OVERPASS_MIRRORS:
+        code, via, err = _http_status(url, _vendor.WIKI_UA, proxy, timeout=10)
+        if code is not None and 200 <= code < 400:
+            return check("Overpass (OSM)", "PASS", f"HTTP {code} via {label} ({via}); reachable.")
+        notes.append(f"{label}: {err or f'HTTP {code}'}")
+    return check("Overpass (OSM)", "WARN", f"All 3 Overpass mirrors unavailable ({'; '.join(notes)[:160]}).",
+                 "Public Overpass instances throttle or time out intermittently; site.py Nominatim & Wikipedia geo still work, or retry with --proxy.")
 
 
 def probe_gsv(proxy: str | None) -> dict:
     try:
         r = subprocess.run(
-            ["curl", "-q", "-sS", "--max-time", "12", *curl_args(proxy), "-X", "POST",
+            ["curl", "-q", "-sS", "--max-time", "12", *_vendor.win_curl_flags(), *curl_args(proxy), "-X", "POST",
              "-H", "content-type: application/json+protobuf", "-H", "x-user-agent: grpc-web-javascript/0.1",
              "--data", GSV_META_BODY, GSV_META_URL],
             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=15,
@@ -94,6 +139,16 @@ def probe_gsv(proxy: str | None) -> dict:
         pass
     return check("Google Street View", "WARN", "Unreadable or empty reply.",
                  "Endpoint may be throttled or blocked on this network; Baidu panoramas remain available in China.")
+
+
+def tz_check() -> dict:
+    try:
+        for z in ("Asia/Shanghai", "Asia/Hong_Kong", "Europe/Paris"):
+            ZoneInfo(z)
+        return check("Timezone data (tzdata)", "PASS", "IANA ZoneInfo databases available.")
+    except Exception as e:  # noqa: BLE001
+        return check("Timezone data (tzdata)", "WARN", f"ZoneInfo lookup failed: {e}",
+                     "Run scripts via 'uv run' (lightmatch.py & tests declare tzdata) or run 'pip install tzdata'.")
 
 
 def browser_check() -> dict:
@@ -136,8 +191,8 @@ def main() -> None:
               "Available." if shutil.which("uv") else "Missing.", "Install uv from https://docs.astral.sh/uv/."),
         check("curl", "PASS" if shutil.which("curl") else "FAIL",
               "Available." if shutil.which("curl") else "Missing.", "Install curl and ensure it is on PATH."),
+        tz_check(),
     ]
-    # Writable working directory
     try:
         with tempfile.TemporaryFile(dir=Path.cwd()):
             pass
@@ -145,7 +200,6 @@ def main() -> None:
     except OSError as e:
         results.append(check("Working directory", "FAIL", f"Not writable: {e}", "Run from a writable directory."))
 
-    # Vendored geo-sleuth & kino-sleuth files
     v_ok = (_vendor.VENDOR / "SKILL.md").exists() and (_vendor.VENDOR_SCRIPTS / "intake.py").exists()
     results.append(check("Vendored geo-sleuth", "PASS" if v_ok else "FAIL",
                          f"Intact at vendor/geo-sleuth/ (commit {_vendor.vendor_commit()[:10]})." if v_ok else "Missing files.",
@@ -164,9 +218,10 @@ def main() -> None:
         with ThreadPoolExecutor(8) as ex:
             net_results = list(ex.map(lambda it: probe(it, args.proxy), CINE_SERVICES.items()))
         results.extend(net_results)
+        results.append(probe_overpass(args.proxy))
         results.append(probe_gsv(args.proxy))
     else:
-        results.append(check("Network probes", "SKIP", "Run with --network to check Wikipedia/Wikidata/GSV/Baidu/Esri."))
+        results.append(check("Network probes", "SKIP", "Run with --network to check Wikipedia/Wikidata/GSV/Baidu/Esri/Overpass."))
 
     failed = [r for r in results if r["status"] == "FAIL"]
     if args.json:

@@ -1,6 +1,6 @@
 ---
 name: kino-sleuth
-description: Find where a movie still was shot, how the camera stood, and what the spot looks like today, for a fan who wants to visit it (movie still geolocation / filming location / 取景地 / 打卡 / 机位 / 今昔对比). Given a still or screenshot from a film, still.py cleans the frame (letterbox, subtitles, watermarks) and reads its format; the vendored geo-sleuth intake.py reverse-searches it; film.py turns the title into production facts from Wikipedia and Wikidata (with disambiguation and cross-language filming notes); reframe.py solves the camera position, heading, pitch and field of view by locally re-projecting street-view panorama tiles (Google or Baidu) with RootSIFT and closed-form homography recovery; setgate.py decides whether the frame is a real place, a studio set or effects work; thennow.py compares the still against historical and latest street-view captures (or a modern reference photo when street view does not cover the spot); lightmatch.py finds the dates and times that reproduce the still's light; card.py writes the check-in card. Use when the user shares a film still or screenshot and asks where it was shot / 拍摄地 / 取景地 / 机位 / 打卡 / what it looks like now / 和现在对比 / 今昔对比.
+description: Find where a movie still was shot, solve camera position/angle (or confirmed filming site), compare then vs now, and generate a filming-location check-in card (movie still geolocation / 电影取景地 / 圣地巡礼 / 打卡 / 机位 / 今昔对比). Cleans frames (still.py), runs reverse search & OCR (vendored geo-sleuth), fetches Wikipedia/Wikidata production facts (film.py), solves camera pose via Google Street View / Baidu Panoramas (reframe.py + lazy DINOv2) or 3D landmark resection (pose.py) with confirmed-site fallback (site.py), runs set-vs-location gate (setgate.py), compares historical vs current views (thennow.py), computes golden hour (lightmatch.py), and outputs a bilingual PNG card with map QR (card.py). Use when the user shares a film still and asks where it was shot / 取景地 / 机位 / 打卡 / 圣地巡礼 / 今昔对比.
 ---
 
 # kino-sleuth
@@ -9,8 +9,7 @@ Goal: from a still a fan screenshots, produce a **check-in card that holds up**:
 
 Every claim points at a command that ran and a file it produced. The film's own account of itself is a lead; the frame and today's geometry have to agree with it.
 
-> ${CLAUDE_SKILL_DIR} is the directory containing this SKILL.md. Claude Code substitutes it; in other agents run
-> `export CLAUDE_SKILL_DIR=<absolute path of this directory>` first, or write the path out.
+> `${CLAUDE_SKILL_DIR}` is the directory containing this `SKILL.md`. Claude Code substitutes it automatically; in Codex, Cursor, or other agents, replace it with the skill folder path directly — or set it first (`export CLAUDE_SKILL_DIR=<path>` in bash/zsh, or `$env:CLAUDE_SKILL_DIR = "<path>"` in Windows PowerShell).
 
 ## Layers
 

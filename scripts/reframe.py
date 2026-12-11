@@ -88,12 +88,12 @@ def fetch_equirect(pid: str, zoom: int, proxy: str | None, cache: Path) -> np.nd
         d = cache / f"{pid}_z{z}"
         out = d / "pano.jpg"
         if out.exists() and out.stat().st_size > 15000:
-            img = cv2.imread(str(out))
+            img = _vendor.imread_unicode(str(out))
             if img is not None:
                 trimmed = _trim_gsv_padding(img)
                 if trimmed is not None:
                     if trimmed.shape != img.shape:
-                        cv2.imwrite(str(out), trimmed, [cv2.IMWRITE_JPEG_QUALITY, 92])
+                        _vendor.imwrite_unicode(str(out), trimmed, [cv2.IMWRITE_JPEG_QUALITY, 92])
                     return trimmed
                 continue
         d.mkdir(parents=True, exist_ok=True)
@@ -104,7 +104,7 @@ def fetch_equirect(pid: str, zoom: int, proxy: str | None, cache: Path) -> np.nd
             p = _d / f"{x}_{y}.jpg"
             if not (p.exists() and p.stat().st_size > 500):
                 for _ in range(2):
-                    gsv._curl(TILE.format(id=pid, x=x, y=y, z=_z), proxy, p)
+                    _vendor.http_file(TILE.format(id=pid, x=x, y=y, z=_z), p, proxy, timeout=30)
                     if p.exists() and p.stat().st_size > 500:
                         break
             return p
@@ -113,17 +113,17 @@ def fetch_equirect(pid: str, zoom: int, proxy: str | None, cache: Path) -> np.nd
             paths = list(ex.map(one, [(x, y) for y in range(rows) for x in range(cols)]))
         pano = np.zeros((rows * TILE_PX, cols * TILE_PX, 3), np.uint8)
         for i, p in enumerate(paths):
-            t = cv2.imread(str(p))
+            t = _vendor.imread_unicode(str(p))
             if t is None or t.shape[:2] != (TILE_PX, TILE_PX):
                 raise RuntimeError(f"panorama {pid}: tile {i} missing or malformed")
             r, c = divmod(i, cols)
             pano[r * TILE_PX:(r + 1) * TILE_PX, c * TILE_PX:(c + 1) * TILE_PX] = t
         trimmed = _trim_gsv_padding(pano)
         if trimmed is not None:
-            cv2.imwrite(str(out), trimmed, [cv2.IMWRITE_JPEG_QUALITY, 92])
+            _vendor.imwrite_unicode(str(out), trimmed, [cv2.IMWRITE_JPEG_QUALITY, 92])
             return trimmed
         # Mark empty zoom level so we do not re-fetch its all-black tiles on subsequent calls.
-        cv2.imwrite(str(out), np.zeros((64, 128, 3), np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 50])
+        _vendor.imwrite_unicode(str(out), np.zeros((64, 128, 3), np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 50])
     raise RuntimeError(f"panorama {pid}: tiles returned empty at zoom {zoom}..2")
 
 
@@ -254,7 +254,7 @@ def fetch_baidu_equirect(pid: str, zoom: int, sdata: dict, proxy: str | None, ca
     d = cache / f"{pid}_bz{z}"
     out = d / "pano.jpg"
     if out.exists() and out.stat().st_size > 20000:
-        img = cv2.imread(str(out))
+        img = _vendor.imread_unicode(str(out))
         if img is not None:
             return img
     d.mkdir(parents=True, exist_ok=True)
@@ -278,11 +278,11 @@ def fetch_baidu_equirect(pid: str, zoom: int, sdata: dict, proxy: str | None, ca
         res = list(ex.map(one, [(r, c) for r in range(rows) for c in range(cols)]))
     pano = np.zeros((rows * TILE_PX, cols * TILE_PX, 3), np.uint8)
     for r, c, p in res:
-        t = cv2.imread(str(p))
+        t = _vendor.imread_unicode(str(p))
         if t is None or t.shape[:2] != (TILE_PX, TILE_PX):
             raise RuntimeError(f"baidu panorama {pid}: tile {r}_{c} (z={z}) missing or malformed")
         pano[r * TILE_PX:(r + 1) * TILE_PX, c * TILE_PX:(c + 1) * TILE_PX] = t
-    cv2.imwrite(str(out), pano, [cv2.IMWRITE_JPEG_QUALITY, 92])
+    _vendor.imwrite_unicode(str(out), pano, [cv2.IMWRITE_JPEG_QUALITY, 92])
     return pano
 
 
@@ -645,7 +645,7 @@ class Still:
 
     def __init__(self, path: Path, skip: list[tuple[float, float, float, float]], max_side: int = 960,
                  focus: list[tuple[float, float, float, float]] | None = None):
-        img = cv2.imread(str(path))
+        img = _vendor.imread_unicode(str(path))
         if img is None:
             raise SystemExit(f"cannot read {path}")
         self.bgr = img
@@ -1086,7 +1086,7 @@ def _run_dino_rank(still_path: Path, skip: list[tuple[float, float, float, float
     if not dino_script.exists():
         return None
     w, h = 640, 480
-    with tempfile.TemporaryDirectory(prefix="cine_dino_") as tmp:
+    with _vendor.temp_dir(prefix="kino_dino_") as tmp:
         tdir = Path(tmp)
         meta = []
         idx = 0
@@ -1095,7 +1095,7 @@ def _run_dino_rank(still_path: Path, skip: list[tuple[float, float, float, float
                 for pt in pitches:
                     v = source.view(p, hd, pt, 90.0, w, h)
                     fp = tdir / f"v_{idx:04d}.jpg"
-                    cv2.imwrite(str(fp), v, [cv2.IMWRITE_JPEG_QUALITY, 90])
+                    _vendor.imwrite_unicode(str(fp), v, [cv2.IMWRITE_JPEG_QUALITY, 90])
                     meta.append({"idx": idx, "pano_id": p["id"], "heading": float(hd), "pitch": float(pt),
                                  "hfov": 90.0, "w": w, "h": h, "file": str(fp)})
                     idx += 1
@@ -1112,7 +1112,7 @@ def _run_dino_rank(still_path: Path, skip: list[tuple[float, float, float, float
         if proxy:
             cmd += ["--proxy", proxy]
         try:
-            r = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+            r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", env=_vendor.utf8_env(), timeout=180)
             if r.returncode != 0 or not out_path.exists():
                 print(f"  dino fallback unavailable: {(r.stderr or r.stdout).strip()[:160]}", file=sys.stderr)
                 return None
@@ -1129,12 +1129,12 @@ def _run_dino_pairs(still_path: Path, skip: list[tuple[float, float, float, floa
     dino_script = Path(__file__).resolve().parent / "_dino.py"
     if not dino_script.exists() or not views:
         return [None] * len(views)
-    with tempfile.TemporaryDirectory(prefix="cine_dinop_") as tmp:
+    with _vendor.temp_dir(prefix="kino_dinop_") as tmp:
         tdir = Path(tmp)
         targets = []
         for i, v in enumerate(views):
             vp = tdir / f"v_{i}.jpg"
-            cv2.imwrite(str(vp), v, [cv2.IMWRITE_JPEG_QUALITY, 92])
+            _vendor.imwrite_unicode(str(vp), v, [cv2.IMWRITE_JPEG_QUALITY, 92])
             targets.append({"idx": i, "file": str(vp)})
         tjson = tdir / "targets.json"
         out_path = tdir / "pairs.json"
@@ -1148,7 +1148,7 @@ def _run_dino_pairs(still_path: Path, skip: list[tuple[float, float, float, floa
         if proxy:
             cmd += ["--proxy", proxy]
         try:
-            r = subprocess.run(cmd, capture_output=True, text=True, timeout=150)
+            r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", env=_vendor.utf8_env(), timeout=150)
             if r.returncode != 0 or not out_path.exists():
                 return [None] * len(views)
             return json.loads(out_path.read_text(encoding="utf-8")).get("results", [None] * len(views))
@@ -1409,7 +1409,7 @@ def cmd_align(args) -> None:
     Path(args.out).write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     view = source.high_res_view(best["pano"], best["heading"], best["pitch"], best["hfov"], 1280,
                                 int(round(1280 * still.size[1] / still.size[0])))
-    cv2.imwrite(str(Path(args.out).with_name(Path(args.out).stem + "_best_view.jpg")), view,
+    _vendor.imwrite_unicode(str(Path(args.out).with_name(Path(args.out).stem + "_best_view.jpg")), view,
                 [cv2.IMWRITE_JPEG_QUALITY, 92])
     sheet(still, rows, source, Path(args.out).with_name(Path(args.out).stem + ".jpg"), width)
     print(f"engine {source.label}  mode {args.coarse_mode}  panoramas {len(panos)} (nearest {nearest_pano_dist_m} m)  "
@@ -1451,7 +1451,7 @@ def cmd_render(args) -> None:
     pano = {"id": args.pano_id or b["pano_id"], "lat": b["lat"], "lon": b["lon"]}
     view = source.high_res_view(pano, args.heading if args.heading is not None else b["heading"],
                                 args.pitch if args.pitch is not None else b["pitch"], hfov, w, h)
-    cv2.imwrite(str(args.out), view, [cv2.IMWRITE_JPEG_QUALITY, 93])
+    _vendor.imwrite_unicode(str(args.out), view, [cv2.IMWRITE_JPEG_QUALITY, 93])
     print(args.out)
 
 

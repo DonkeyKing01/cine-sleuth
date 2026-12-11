@@ -299,11 +299,11 @@ def _dino_pair_align(still_path: Path, target_bgr: np.ndarray,
     dino_script = Path(__file__).resolve().parent / "_dino.py"
     if not dino_script.exists():
         return None
-    with tempfile.TemporaryDirectory(prefix="kino_tndino_") as tmp:
+    with _vendor.temp_dir(prefix="kino_tndino_") as tmp:
         tdir = Path(tmp)
         tp = tdir / "target.jpg"
         out_p = tdir / "pair.json"
-        cv2.imwrite(str(tp), target_bgr, [cv2.IMWRITE_JPEG_QUALITY, 92])
+        _vendor.imwrite_unicode(str(tp), target_bgr, [cv2.IMWRITE_JPEG_QUALITY, 92])
         cmd = ["uv", "run", str(dino_script), "align-pair",
                "--still", str(still_path), "--target", str(tp), "--out", str(out_p)]
         for x0, y0, x1, y1 in skip:
@@ -311,7 +311,7 @@ def _dino_pair_align(still_path: Path, target_bgr: np.ndarray,
         if proxy:
             cmd += ["--proxy", proxy]
         try:
-            r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+            r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", env=_vendor.utf8_env(), timeout=120)
             if r.returncode != 0 or not out_p.exists():
                 return None
             return json.loads(out_p.read_text(encoding="utf-8"))
@@ -326,7 +326,7 @@ def run_photo_mode(args) -> None:
         sj = json.loads(args.still_json.read_text(encoding="utf-8"))
         skip = [tuple(b) for b in sj.get("skip_boxes_frac", [])]
     still = reframe.Still(args.still, skip, max_side=960)
-    now_bgr = cv2.imread(str(args.now_photo))
+    now_bgr = _vendor.imread_unicode(str(args.now_photo))
     if now_bgr is None:
         raise SystemExit(f"cannot read --now-photo {args.now_photo}")
 
@@ -387,11 +387,11 @@ def run_photo_mode(args) -> None:
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     now_view_path = args.out.with_name("now_view.jpg")
-    cv2.imwrite(str(now_view_path), now_view, [cv2.IMWRITE_JPEG_QUALITY, 92])
+    _vendor.imwrite_unicode(str(now_view_path), now_view, [cv2.IMWRITE_JPEG_QUALITY, 92])
     files = {"now_view": str(now_view_path), "sheet": str(args.out.with_name("thennow.png"))}
     if heat is not None:
         cm_path = args.out.with_name("change_map.jpg")
-        cv2.imwrite(str(cm_path), heat, [cv2.IMWRITE_JPEG_QUALITY, 90])
+        _vendor.imwrite_unicode(str(cm_path), heat, [cv2.IMWRITE_JPEG_QUALITY, 90])
         files["change_map"] = str(cm_path)
 
     verdict = ("aligned reference photo" if (aligned and (inl >= 15 or (align_method == "dino" and (dino_pair or {}).get("inliers", 0) >= 18))) else
@@ -531,7 +531,7 @@ def main() -> None:
                         "weak match: the capture differs from the still" if c["inliers"] >= 6 else
                         "does not show the still's view at this pose")
         vp = args.out.with_name(f"{k}_view.jpg")
-        cv2.imwrite(str(vp), r["view"], [cv2.IMWRITE_JPEG_QUALITY, 92])
+        _vendor.imwrite_unicode(str(vp), r["view"], [cv2.IMWRITE_JPEG_QUALITY, 92])
         files[f"{k}_view"] = str(vp)
 
     m: dict = {"still_vs_now_inliers": results["now"]["inliers"]}
@@ -542,9 +542,9 @@ def main() -> None:
         m["then_vs_now_inliers"] = n
         cm_method = "sift" if (n >= 15 and H is not None) else "none"
         if cm_method == "none" and not args.no_dino:
-            with tempfile.TemporaryDirectory(prefix="kino_tpair_") as td:
+            with _vendor.temp_dir(prefix="kino_tpair_") as td:
                 tp_then = Path(td) / "then.jpg"
-                cv2.imwrite(str(tp_then), results["then"]["view"], [cv2.IMWRITE_JPEG_QUALITY, 92])
+                _vendor.imwrite_unicode(str(tp_then), results["then"]["view"], [cv2.IMWRITE_JPEG_QUALITY, 92])
                 dp = _dino_pair_align(tp_then, results["now"]["view"], [], args.proxy)
                 if dp and dp.get("H") is not None and dp.get("glob_sim", 0) >= 0.60 and dp.get("inliers", 0) >= 18 and dp.get("mean_inlier_sim", 0) >= 0.65:
                     H = np.array(dp["H"], dtype=np.float64)
@@ -557,7 +557,7 @@ def main() -> None:
             heat, frac = change_map(results["then"]["view"], results["now"]["view"], H)
             m["changed_area_fraction"] = round(frac, 3)
             cm = args.out.with_name("change_map.jpg")
-            cv2.imwrite(str(cm), heat, [cv2.IMWRITE_JPEG_QUALITY, 90])
+            _vendor.imwrite_unicode(str(cm), heat, [cv2.IMWRITE_JPEG_QUALITY, 90])
             files["change_map"] = str(cm)
         else:
             m["changed_area_fraction"] = None

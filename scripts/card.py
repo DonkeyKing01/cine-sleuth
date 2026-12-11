@@ -1029,7 +1029,7 @@ def main() -> None:
 
     map_img, map_label = (None, "")
     if loc_ok and active_loc:
-        with tempfile.TemporaryDirectory(prefix="kino_card_") as tmp_card_dir:
+        with _vendor.temp_dir(prefix="kino_card_") as tmp_card_dir:
             map_img, map_label = satellite(
                 active_loc["lat"], active_loc["lon"], active_loc.get("heading"),
                 active_loc["hfov"], Path(tmp_card_dir), lang=lang, proxy=args.proxy,

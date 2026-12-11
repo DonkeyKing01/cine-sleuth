@@ -226,7 +226,7 @@ def match_dense_patches(pa: np.ndarray, ga: np.ndarray, size_a: tuple[int, int],
 
 def cmd_rank_views(args) -> None:
     matcher = DinoMatcher(args.proxy)
-    still = cv2.imread(str(args.still))
+    still = _vendor.imread_unicode(str(args.still))
     if still is None:
         raise SystemExit(f"cannot read still {args.still}")
     skip = [tuple(float(v) for v in s.split(",")) for s in (args.skip or [])]
@@ -235,7 +235,7 @@ def cmd_rank_views(args) -> None:
     imgs = []
     valid_meta = []
     for item in views_meta:
-        im = cv2.imread(item["file"])
+        im = _vendor.imread_unicode(item["file"])
         if im is not None:
             imgs.append(im)
             valid_meta.append(item)
@@ -273,8 +273,8 @@ def cmd_rank_views(args) -> None:
 
 def cmd_align_pair(args) -> None:
     matcher = DinoMatcher(args.proxy)
-    still = cv2.imread(str(args.still))
-    target = cv2.imread(str(args.target))
+    still = _vendor.imread_unicode(str(args.still))
+    target = _vendor.imread_unicode(str(args.target))
     if still is None or target is None:
         raise SystemExit("cannot read --still or --target")
     skip = [tuple(float(v) for v in s.split(",")) for s in (args.skip or [])]
@@ -292,7 +292,7 @@ def cmd_align_pair(args) -> None:
 def cmd_align_pairs(args) -> None:
     """Align one still against a list of target images in a single model load."""
     matcher = DinoMatcher(args.proxy)
-    still = cv2.imread(str(args.still))
+    still = _vendor.imread_unicode(str(args.still))
     if still is None:
         raise SystemExit(f"cannot read still {args.still}")
     skip = [tuple(float(v) for v in s.split(",")) for s in (args.skip or [])]
@@ -301,7 +301,7 @@ def cmd_align_pairs(args) -> None:
     targets = json.loads(Path(args.targets_json).read_text(encoding="utf-8"))
     results = []
     for item in targets:
-        im = cv2.imread(item["file"])
+        im = _vendor.imread_unicode(item["file"])
         if im is None:
             results.append({**item, "error": "unreadable"})
             continue

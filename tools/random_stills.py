@@ -117,7 +117,7 @@ def scene_ok(path: Path) -> tuple[bool, dict]:
     """
     import cv2
     import numpy as np
-    im = cv2.imread(str(path))
+    im = _vendor.imread_unicode(str(path))
     if im is None:
         return False, {"reason": "unreadable"}
     g = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY)

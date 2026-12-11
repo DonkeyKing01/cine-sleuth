@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["pillow", "numpy", "opencv-python-headless", "segno", "pytest"]
+# dependencies = ["pillow", "numpy", "opencv-python-headless", "segno", "tzdata", "pytest"]
 # ///
 """Offline unit tests for kino-sleuth scripts (zero network required)."""
 from __future__ import annotations
 
 import json
 import math
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -111,7 +112,7 @@ def test_reframe_project_and_recover_pose_from_H(tmp_path: Path):
     truth_h, truth_p, truth_f = 137.0, 11.0, 48.0
     still_bgr = reframe.project(eq, truth_h, truth_p, truth_f, 800, 450)
     still_path = tmp_path / "synth_still.jpg"
-    cv2.imwrite(str(still_path), still_bgr, [cv2.IMWRITE_JPEG_QUALITY, 95])
+    _vendor.imwrite_unicode(str(still_path), still_bgr, [cv2.IMWRITE_JPEG_QUALITY, 95])
     st = reframe.Still(still_path, [], max_side=800)
 
     # Render a wide 90° tangent view offset by 18° in heading and 6° in pitch!
@@ -131,7 +132,7 @@ def test_reframe_rejects_reflected_homography(tmp_path: Path):
     eq = _synthetic_equirect()
     v = reframe.project(eq, 80.0, 0.0, 60.0, 640, 480)
     p = tmp_path / "orig.jpg"
-    cv2.imwrite(str(p), v)
+    _vendor.imwrite_unicode(str(p), v)
     st = reframe.Still(p, [], max_side=640)
     flipped = cv2.flip(v, 1)
     inl, _, _, _, _, H = st.score_with_H(flipped)
@@ -184,8 +185,8 @@ def test_thennow_photo_mode_aligned(tmp_path: Path):
     cv2.rectangle(now_bgr, (560, 120), (740, 360), (20, 20, 220), -1)
     p_still = tmp_path / "still.jpg"
     p_now = tmp_path / "now.jpg"
-    cv2.imwrite(str(p_still), still_bgr, [cv2.IMWRITE_JPEG_QUALITY, 95])
-    cv2.imwrite(str(p_now), now_bgr, [cv2.IMWRITE_JPEG_QUALITY, 95])
+    _vendor.imwrite_unicode(str(p_still), still_bgr, [cv2.IMWRITE_JPEG_QUALITY, 95])
+    _vendor.imwrite_unicode(str(p_now), now_bgr, [cv2.IMWRITE_JPEG_QUALITY, 95])
     out_json = tmp_path / "thennow.json"
     r = subprocess.run(
         [sys.executable, str(SCRIPTS / "thennow.py"), str(p_still),
@@ -320,7 +321,7 @@ def test_reframe_focus_preserves_full_frame_optical_center(tmp_path: Path):
     # Paint the top 45% solid grey (simulating CGI sky) and focus strictly on lower 55%!
     still_bgr[:200, :, :] = 128
     p = tmp_path / "vfx_sky.jpg"
-    cv2.imwrite(str(p), still_bgr, [cv2.IMWRITE_JPEG_QUALITY, 95])
+    _vendor.imwrite_unicode(str(p), still_bgr, [cv2.IMWRITE_JPEG_QUALITY, 95])
     st = reframe.Still(p, [], max_side=800, focus=[(0.0, 0.45, 1.0, 1.0)])
     tang = reframe.project(eq, 210.0, 0.0, 90.0, 960, 720)
     inl, _, _, _, _, H = st.score_with_H(tang)
@@ -564,6 +565,74 @@ def test_is_mainland_china_excludes_hk_macau_taiwan():
     assert _vendor.is_mainland_china(22.1987, 113.5439) is False  # Macau
     assert _vendor.is_mainland_china(25.0330, 121.5654) is False  # Taipei
     assert _vendor.is_mainland_china(35.3092, 139.5289) is False  # Kamakura
+
+
+
+def test_skill_md_codex_compliance():
+    root = SCRIPTS.parent
+    skill_md = (root / "SKILL.md").read_text(encoding="utf-8")
+    m = re.search(r"^name:\s*(.+)$", skill_md, re.M)
+    d = re.search(r"^description:\s*(.+)$", skill_md, re.M)
+    assert m and m.group(1).strip() == "kino-sleuth"
+    assert d and 40 < len(d.group(1).strip()) <= 1024, f"description length {len(d.group(1).strip()) if d else 0} exceeds Codex 1024 limit"
+    oai = (root / "agents" / "openai.yaml").read_text(encoding="utf-8")
+    assert "display_name:" in oai and "short_description:" in oai
+
+
+def test_unicode_chinese_temp_path_end_to_end(tmp_path: Path):
+    cdir = tmp_path / "中文临时路径_港片测试"
+    cdir.mkdir(parents=True, exist_ok=True)
+    eq = _synthetic_equirect()
+    still_bgr = reframe.project(eq, 50.0, 2.0, 55.0, 640, 360)
+    now_bgr = reframe.project(eq, 53.0, 3.0, 60.0, 640, 360)
+    p_still = cdir / "剧照_输入.jpg"
+    p_now = cdir / "现场_参考.jpg"
+    assert _vendor.imwrite_unicode(p_still, still_bgr, [cv2.IMWRITE_JPEG_QUALITY, 95])
+    assert _vendor.imwrite_unicode(p_now, now_bgr, [cv2.IMWRITE_JPEG_QUALITY, 95])
+    read_back = _vendor.imread_unicode(p_still)
+    assert read_back is not None and read_back.shape == still_bgr.shape
+
+    # Run still.py, thennow.py (--now-photo), lightmatch.py (--tz Asia/Hong_Kong), and card.py inside Chinese path
+    still_dir = cdir / "清洗输出"
+    subprocess.run([sys.executable, str(SCRIPTS / "still.py"), "clean", str(p_still), "--no-sub", "--out-dir", str(still_dir)],
+                   check=True, capture_output=True, text=True, encoding="utf-8", env=_vendor.utf8_env())
+    tn_json = cdir / "今昔.json"
+    subprocess.run([sys.executable, str(SCRIPTS / "thennow.py"), str(still_dir / "frame.jpg"),
+                    "--now-photo", str(p_now), "--now-date", "2026-05", "--now-source", "中文来源",
+                    "--width", "480", "--out", str(tn_json)],
+                   check=True, capture_output=True, text=True, encoding="utf-8", env=_vendor.utf8_env())
+    assert (cdir / "thennow.png").exists()
+    lt_json = cdir / "光照.json"
+    subprocess.run([sys.executable, str(SCRIPTS / "lightmatch.py"), "--at", "22.2991,114.1728",
+                    "--tz", "Asia/Hong_Kong", "--step-days", "40", "--out", str(lt_json)],
+                   check=True, capture_output=True, text=True, encoding="utf-8", env=_vendor.utf8_env())
+    card_png = cdir / "港片打卡卡.png"
+    subprocess.run([sys.executable, str(SCRIPTS / "card.py"), "--title", "中文路径测试",
+                    "--still", str(still_dir / "still.json"), "--site-at", "22.299072,114.172834",
+                    "--site-source", "OSM 坐标", "--light", str(lt_json),
+                    "--proxy", "http://127.0.0.1:1", "--out", str(card_png)],
+                   check=True, capture_output=True, text=True, encoding="utf-8", env=_vendor.utf8_env())
+    im_bgr = _vendor.imread_unicode(card_png)
+    assert im_bgr is not None
+    dec, _, _ = cv2.QRCodeDetector().detectAndDecode(im_bgr)
+    assert "22.299072,114.172834" in dec
+
+
+def test_lightmatch_tz_utc_offset_and_iana(tmp_path: Path):
+    for tz_arg in ("Asia/Hong_Kong", "UTC+8", "+09:00"):
+        out = tmp_path / f"lt_{tz_arg.replace('/', '_').replace(':', '')}.json"
+        subprocess.run([sys.executable, str(SCRIPTS / "lightmatch.py"), "--at", "22.2991,114.1728",
+                        "--tz", tz_arg, "--step-days", "60", "--out", str(out)],
+                       check=True, capture_output=True, text=True, encoding="utf-8", env=_vendor.utf8_env())
+        d = json.loads(out.read_text(encoding="utf-8"))
+        assert len(d["days"]) >= 6 and d["days"][0]["sunrise"]
+
+
+def test_doctor_no_devnull_and_overpass_mirrors():
+    doc_src = (SCRIPTS / "doctor.py").read_text(encoding="utf-8")
+    assert "os.devnull" not in doc_src, "avoid -o os.devnull (-o nul) on Windows Git-Bash/MSYS curl"
+    assert "OVERPASS_MIRRORS" in doc_src and "/api/interpreter" in doc_src
+    assert "tz_check" in doc_src and '"tzdata"' in doc_src
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["tzdata; sys_platform == 'win32'"]
+# dependencies = ["tzdata"]
 # ///
 """When does the light at this spot match the still?
 
@@ -19,19 +19,40 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _vendor  # noqa: E402
 import sun  # noqa: E402  (vendored)
 
 
+COMMON_TZ_OFFSETS = {
+    "asia/shanghai": 8, "asia/hong_kong": 8, "asia/taipei": 8, "asia/macau": 8, "asia/singapore": 8,
+    "asia/tokyo": 9, "asia/seoul": 9, "asia/bangkok": 7, "europe/london": 0, "europe/paris": 1,
+    "europe/rome": 1, "europe/vienna": 1, "europe/berlin": 1, "america/new_york": -5,
+    "america/chicago": -6, "america/denver": -7, "america/los_angeles": -8, "australia/sydney": 10,
+}
+
+
 def tz_for(lon: float, given: str | None) -> tuple[timezone | ZoneInfo, str]:
     if given:
-        return ZoneInfo(given), given
+        s = given.strip()
+        m = re.fullmatch(r"(?:UTC|GMT)?([+-])(\d{1,2})(?::?(\d{2}))?", s, re.I)
+        if m:
+            sign = 1 if m.group(1) == "+" else -1
+            hrs, mins = int(m.group(2)), int(m.group(3) or 0)
+            return timezone(timedelta(hours=sign * hrs, minutes=sign * mins)), f"UTC{sign * hrs:+03d}:{mins:02d}"
+        try:
+            return ZoneInfo(s), s
+        except ZoneInfoNotFoundError:
+            off = COMMON_TZ_OFFSETS.get(s.lower(), round(lon / 15.0))
+            print(f"  warning: tzdata unavailable for {s!r}; falling back to fixed UTC{off:+d} (run via 'uv run' or install tzdata)",
+                  file=sys.stderr)
+            return timezone(timedelta(hours=off)), f"{s} (fixed UTC{off:+d} fallback; install tzdata for exact DST)"
     off = round(lon / 15.0)
     return timezone(timedelta(hours=off)), f"UTC{off:+d} (estimated from longitude; pass --tz to be exact)"
 

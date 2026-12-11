@@ -1,0 +1,8 @@
+interface:
+  display_name: "Kino Sleuth"
+  short_description: "Find where a movie still was shot, solve camera pose & generate a filming-location check-in card."
+  brand_color: "#E08C38"
+  default_prompt: "Find where this movie still was shot, solve the camera pose or confirmed site, compare then vs now, and generate a check-in card."
+
+policy:
+  allow_implicit_invocation: true

@@ -16,8 +16,12 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
+import urllib.error
 import urllib.parse
+import urllib.request
+from contextlib import contextmanager
 from pathlib import Path
 
 SKILL_DIR = Path(__file__).resolve().parent.parent
@@ -87,18 +91,50 @@ def font(size: int):
     return _font(size)
 
 
+def utf8_env() -> dict[str, str]:
+    """Environment dict forcing UTF-8 stdio in child Python processes (prevents GBK errors on Windows)."""
+    return {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
+
+
+def win_curl_flags() -> list[str]:
+    """Disable Schannel CRL revocation failures on Windows curl.exe."""
+    return ["--ssl-no-revoke"] if sys.platform == "win32" else []
+
+
+def fetch_bytes_safe(url: str, proxy: str | None = None, timeout: int = 20,
+                     headers: dict | None = None) -> bytes:
+    """Fetch raw bytes via curl, falling back to Python OpenSSL urllib on Windows Schannel/TLS errors."""
+    h = {"User-Agent": UA, **(headers or {})}
+    cmd = ["curl", "-q", "-fsSL", "--max-time", str(timeout), *win_curl_flags(), *curl_args(proxy)]
+    for name, value in h.items():
+        cmd += ["-H", f"{name}: {value}"]
+    try:
+        r = subprocess.run(cmd + [url], capture_output=True, timeout=timeout + 5)
+        if r.returncode == 0:
+            return r.stdout
+        curl_err = f"curl exit {r.returncode}"
+    except (OSError, subprocess.TimeoutExpired) as e:
+        curl_err = str(e)
+
+    # OpenSSL urllib fallback (critical on Windows 10 where Schannel curl lacks TLS 1.3 or fails CRL checks)
+    val = resolve_proxy(proxy)
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({"http": val, "https": val} if val else {}))
+    req = urllib.request.Request(url, headers=h)
+    try:
+        with opener.open(req, timeout=timeout) as resp:
+            return resp.read()
+    except Exception as exc:  # noqa: BLE001
+        raise RuntimeError(f"Request failed ({curl_err}; urllib: {exc})") from exc
+
+
 def http_json(url: str, proxy: str | None = None, timeout: int = 30, headers: dict | None = None,
               retries: int = 2, backoff: float = 2.5) -> dict:
-    """GET a JSON document with curl (same proxy handling as the vendored clients).
-
-    Public endpoints rate-limit and stall; each attempt gets its own timeout and the call is retried
-    with a growing pause, so one slow reply does not end a lookup.
-    """
+    """GET a JSON document with curl + Python OpenSSL fallback (same proxy semantics as vendored clients)."""
     h = {"User-Agent": UA, "Accept": "application/json", **(headers or {})}
     last: Exception | None = None
     for attempt in range(retries + 1):
         try:
-            return json.loads(fetch_bytes(url, proxy, timeout, h).decode("utf-8", "replace"))
+            return json.loads(fetch_bytes_safe(url, proxy, timeout, h).decode("utf-8", "replace"))
         except Exception as exc:  # noqa: BLE001
             last = exc
             if attempt < retries:
@@ -108,19 +144,66 @@ def http_json(url: str, proxy: str | None = None, timeout: int = 30, headers: di
 
 def http_text(url: str, proxy: str | None = None, timeout: int = 30, headers: dict | None = None) -> str:
     h = {"User-Agent": UA, **(headers or {})}
-    return fetch_bytes(url, proxy, timeout, h).decode("utf-8", "replace")
+    return fetch_bytes_safe(url, proxy, timeout, h).decode("utf-8", "replace")
 
 
 def http_file(url: str, out: Path, proxy: str | None = None, timeout: int = 60, headers: dict | None = None) -> Path:
-    """Download to a file; raises RuntimeError when curl fails."""
-    cmd = ["curl", "-q", "-fsSL", "--max-time", str(timeout), *curl_args(proxy),
-           "-A", UA, "-o", str(out)]
-    for k, v in (headers or {}).items():
-        cmd += ["-H", f"{k}: {v}"]
-    r = subprocess.run(cmd + [url], capture_output=True)
-    if r.returncode:
-        raise RuntimeError(f"download failed (curl exit {r.returncode}): {url[:120]}")
-    return out
+    """Download to a file via Python write_bytes (100% safe for Chinese/non-ASCII paths on Windows)."""
+    data = fetch_bytes_safe(url, proxy, timeout, headers)
+    p = Path(out)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_bytes(data)
+    return p
+
+
+def imread_unicode(path: str | Path, flags: int | None = None):
+    """Unicode-safe OpenCV image reader (avoids Windows cv2.imread failure on Chinese paths)."""
+    import cv2
+    import numpy as np
+    p = Path(path)
+    if not p.exists():
+        return None
+    raw = p.read_bytes()
+    if not raw:
+        return None
+    arr = np.frombuffer(raw, dtype=np.uint8)
+    return cv2.imdecode(arr, cv2.IMREAD_COLOR if flags is None else flags)
+
+
+def imwrite_unicode(path: str | Path, img, params: list[int] | None = None) -> bool:
+    """Unicode-safe OpenCV image writer (avoids Windows cv2.imwrite failure on Chinese paths)."""
+    import cv2
+    p = Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    ext = p.suffix or ".jpg"
+    ok, buf = cv2.imencode(ext, img, params or [])
+    if not ok:
+        return False
+    p.write_bytes(buf.tobytes())
+    return True
+
+
+@contextmanager
+def temp_dir(prefix: str = "kino_"):
+    """TemporaryDirectory that prefers an ASCII-safe parent on Windows when TEMP contains non-ASCII chars."""
+    base = None
+    if sys.platform == "win32":
+        default_tmp = tempfile.gettempdir()
+        if not default_tmp.isascii():
+            candidates = [
+                Path(os.environ.get("PUBLIC", r"C:\Users\Public")) / ".kino-tmp",
+                Path(os.environ.get("SystemDrive", "C:") + "\\") / "Temp" / ".kino-tmp",
+            ]
+            for c in candidates:
+                if str(c).isascii():
+                    try:
+                        c.mkdir(parents=True, exist_ok=True)
+                        base = str(c)
+                        break
+                    except OSError:
+                        continue
+    with tempfile.TemporaryDirectory(prefix=prefix, dir=base) as d:
+        yield d
 
 
 def run_vendor(script: str, *args: str, check: bool = True, timeout: int = 900) -> subprocess.CompletedProcess:
@@ -130,7 +213,7 @@ def run_vendor(script: str, *args: str, check: bool = True, timeout: int = 900) 
         raise FileNotFoundError(f"vendored script missing: {path}")
     cmd = ["uv", "run", str(path), *[str(a) for a in args]]
     return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
-                          check=check, encoding="utf-8", errors="replace")
+                          check=check, encoding="utf-8", errors="replace", env=utf8_env())
 
 
 def vendor_commit() -> str:
@@ -272,5 +355,5 @@ def normalize_pose(raw: dict | None) -> dict | None:
 
 
 __all__ = ["SKILL_DIR", "VENDOR", "VENDOR_SCRIPTS", "PROXY_HELP", "UA", "WIKI_UA", "cache_dir", "curl_args",
-           "urllib", "fetch_bytes", "fmt_date", "font", "http_file", "http_json", "http_text", "is_mainland_china", "neg_coords",
+           "urllib", "fetch_bytes", "fetch_bytes_safe", "fmt_date", "font", "http_file", "http_json", "http_text", "imread_unicode", "imwrite_unicode", "temp_dir", "utf8_env", "win_curl_flags", "is_mainland_china", "neg_coords",
            "normalize_pose", "parse_latlon", "resolve_file", "resolve_proxy", "run_vendor", "vendor_commit"]

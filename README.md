@@ -42,7 +42,7 @@ Install the `kino-sleuth` folder into your agent's skills directory (see [Instal
 
 ```bash
 uv run scripts/doctor.py --network     # check tools, browser, Wikipedia, Wikidata, GSV, Baidu & Esri
-uv run tests/test_kino_sleuth.py       # 30 offline unit tests (zero network required)
+uv run tests/test_kino_sleuth.py       # 34 offline unit tests (zero network required)
 ```
 
 Then ask your agent:
@@ -145,21 +145,38 @@ A 1.85 flat widescreen exterior from Hirokazu Kore-eda's *Our Little Sister* (�
 
 ## Installation
 
-### Manual install (works with every Agent Skill host)
+### One-command install (recommended: Codex, Claude Code, Cursor, Gemini CLI, OpenCode)
 
 ```bash
-git clone https://github.com/DonkeyKing01/kino-sleuth kino-sleuth
-mkdir -p ~/.agents/skills ~/.claude/skills
-cp -r kino-sleuth ~/.agents/skills/kino-sleuth
+npx skills add DonkeyKing01/kino-sleuth -g -a codex -a claude-code -y
+```
+
+Install for Codex alone with `npx skills add DonkeyKing01/kino-sleuth -g -a codex -y`, or omit `-a` to pick interactively.
+
+### Manual install
+
+**macOS / Linux:**
+
+```bash
+git clone https://github.com/DonkeyKing01/kino-sleuth ~/.agents/skills/kino-sleuth
+mkdir -p ~/.claude/skills
 ln -s ~/.agents/skills/kino-sleuth ~/.claude/skills/kino-sleuth    # Claude Code
 ```
 
-Keep the complete `kino-sleuth/` folder intact, including `vendor/geo-sleuth/`, `scripts/`, `references/`, and `tests/`.
+**Windows (PowerShell — Codex & universal agents):**
+
+```powershell
+git clone https://github.com/DonkeyKing01/kino-sleuth "$HOME\.agents\skills\kino-sleuth"
+# Legacy Codex folder (if your Codex build reads ~/.codex/skills):
+# git clone https://github.com/DonkeyKing01/kino-sleuth "$HOME\.codex\skills\kino-sleuth"
+```
+
+Keep the complete `kino-sleuth/` folder intact, including `agents/`, `vendor/geo-sleuth/`, `scripts/`, `references/`, and `tests/`.
 
 | Agent | User-level skills dir | Project-level skills dir |
 |---|---|---|
 | [Claude Code](https://code.claude.com/docs/en/skills) | `~/.claude/skills/` | `.claude/skills/` |
-| [Codex](https://developers.openai.com/codex/skills) | `~/.agents/skills/` | `.agents/skills/` |
+| [Codex](https://developers.openai.com/codex/skills) | `~/.agents/skills/` (or `~/.codex/skills/`) | `.agents/skills/` |
 | [Cursor](https://cursor.com/docs/skills) | `~/.cursor/skills/` or `~/.agents/skills/` | `.cursor/skills/` or `.agents/skills/` |
 | [Gemini CLI](https://geminicli.com/docs/cli/skills/) | `~/.gemini/skills/` or `~/.agents/skills/` | `.gemini/skills/` or `.agents/skills/` |
 | [OpenCode](https://opencode.ai/docs/skills/) | `~/.config/opencode/skills/` or `~/.agents/skills/` | `.opencode/skills/` or `.agents/skills/` |
@@ -246,12 +263,12 @@ Before adding the lazy DINOv2 fallback, legacy GSV padding trim, Baidu tunnel fi
 |---|---|---|
 | Baidu local tile solver (`qt=pdata`) | Shanghai North Suzhou Creek Rd truth `100°/0°/60°` & `250°/+5°/45°` | Recovered **`100°/0°/60°`** (1,347 inl, 28.7 s) & **`251°/+4°/45°`** (1,432 inl, 30.8 s) |
 | Legacy 2008 GSV padding trim | May 2008 Chicago pano `240w8twzjMypFFbNHBIYUQ` (`3328×1664` in `4096×2048`) | North calibration inliers **242 → 1,646** (6.8×); zero black `zoom=4` renders |
-| Offline test suite | `uv run tests/test_kino_sleuth.py` (clean-room directory) | **30 / 30 passed** (~2 s, zero network, includes real `cv2.QRCodeDetector` QR decode & Tier-3 site cards) |
+| Offline test suite | `uv run tests/test_kino_sleuth.py` (clean-room directory) | **34 / 34 passed** (~3 s, zero network, includes Chinese Windows temp-path, `tzdata`, Codex metadata & QR tests) |
 | Cross-hemisphere & HK/CN routing | Sydney `-33.8568,151.2153`, Hong Kong → GSV + Google QR, Shanghai → Baidu + dual Amap/Google QR | All passed cleanly |
 
 ## Requirements and setup
 
-- **Python 3.10+**, [`uv`](https://docs.astral.sh/uv/), and **`curl`**. Each script declares minimal PEP 723 dependencies (`film.py` and `setgate.py` need zero third-party packages; `lightmatch.py` adds `tzdata` automatically on Windows; `still.py` includes `pillow-heif` for HEIC/AVIF screenshots; `card.py` uses pure-Python `segno` for QR codes).
+- **Python 3.10+**, [`uv`](https://docs.astral.sh/uv/), and **`curl`**. Each script declares minimal PEP 723 dependencies (`film.py` and `setgate.py` need zero third-party packages; `lightmatch.py`, `doctor.py`, and `tests/test_kino_sleuth.py` bundle `tzdata` automatically across all platforms; `still.py` includes `pillow-heif` for HEIC/AVIF screenshots; `card.py` uses pure-Python `segno` for QR codes).
 - **Reverse image search**: local Google Chrome, with automatic fallback to Playwright Chromium (`uvx playwright install chromium`; Linux: `uvx playwright install --with-deps chromium`).
 - **DINOv2 fallback (`_dino.py`)**: runs on CUDA → MPS → CPU (`GEO_DEVICE=cpu|cuda|mps` overrides). Loaded lazily only when RootSIFT falls below 15 inliers; pass `--matcher sift` to keep runs purely lightweight. Shares `~/.cache/huggingface` with vendored `match.py`.
 
